@@ -2344,7 +2344,7 @@ dependencies = [
 
 [[package]]
 name = "lavunio"
-version = "0.23.90"
+version = "0.23.91"
 dependencies = [
  "base64 0.22.1",
  "chrono",
