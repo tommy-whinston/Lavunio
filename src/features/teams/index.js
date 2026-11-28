@@ -1040,19 +1040,21 @@ export function renderTeamPage(team, profile) {
 
     <div class="profile-hero team-hero">
       ${banner}
-      <div class="profile-avatar-wrap team-avatar-wrap">
-        ${avatar}
-      </div>
-      <div class="profile-hero-main team-hero-main">
-        <h1>${escapeHtml(data.title || team.title)}${data.verified ? ' ' + verifiedBadgeSvg() : ''}</h1>
-        <div class="profile-handle">@${escapeHtml(data.slug || team.slug)}</div>
-        <div class="profile-badges team-badges">
-          ${role ? `<span class="profile-badge team-role-badge">${escapeHtml(teamRoleLabel(role))}</span>` : ''}
-          ${following ? `<span class="profile-badge team-badge">${tKey("teams.subscribed")}</span>` : ''}
+      <div class="team-hero-info">
+        <div class="profile-avatar-wrap team-avatar-wrap">
+          ${avatar}
         </div>
-        <div class="profile-bio team-bio">${escapeHtml(data.description || tKey("no.description"))}</div>
+        <div class="profile-hero-main team-hero-main">
+          <h1>${escapeHtml(data.title || team.title)}${data.verified ? ' ' + verifiedBadgeSvg() : ''}</h1>
+          <div class="profile-handle">@${escapeHtml(data.slug || team.slug)}</div>
+          <div class="profile-badges team-badges">
+            ${role ? `<span class="profile-badge team-role-badge">${escapeHtml(teamRoleLabel(role))}</span>` : ''}
+            ${following ? `<span class="profile-badge team-badge">${tKey("teams.subscribed")}</span>` : ''}
+          </div>
+        </div>
+        <div class="profile-actions team-actions">${actionHtml}</div>
       </div>
-      <div class="profile-actions team-actions">${actionHtml}</div>
+      <div class="profile-bio team-bio">${escapeHtml(data.description || tKey("no.description"))}</div>
     </div>
 
     <div class="profile-stats team-stats">
