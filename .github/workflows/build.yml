@@ -2,9 +2,14 @@ name: Build
 
 on:
   workflow_dispatch:
+  pull_request:
   push:
     tags:
       - 'v*'
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
