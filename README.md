@@ -1,31 +1,96 @@
 # Lavunio
 
-Lavunio — игровой лаунчер команды **TM** для Windows 10/11. Через него можно играть в наши режимы.
+**Lavunio** — лаунчер модпаков Minecraft для Windows 10/11: каталог режимов, библиотека, профили, друзья, команды, скины и автоматические обновления.
+
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/tommy-whinston/Lavunio)](https://github.com/tommy-whinston/Lavunio/releases)
 
 ## Возможности
 
-- Магазин и библиотека режимов.
-- Страница режима с описанием, требованиями и историей обновлений.
-- Установка, обновление и запуск сборок.
-- Собственные аккаунты Lavunio ID и скины.
-- Настройки Minecraft и лаунчера.
+- Каталог модпаков с поиском и рекомендацией дня.
+- Личная библиотека: установка, обновление и запуск сборок.
+- Профиль игрока, скины, друзья и личные сообщения.
+- Команды: участники, роли, приглашения и настройки.
+- Lavunio ID: вход по email или нику, привязка игрового UUID.
+- Тёмная, светлая и системная темы.
+- Тихие звуки интерфейса и аккуратные анимации.
+- Проверка обновлений лаунчера каждые 5 минут и автообновление.
 
-## Команда
+## Скачать
 
-Проект команды **TM**. Лаунчер и режимы развиваются вместе.
+- **Установщик (рекомендуется):** [Lavunio Setup](https://github.com/tommy-whinston/Lavunio/releases/latest)
+- **Портативная версия:** `Lavunio.exe` из последнего релиза.
+
+Установщик ставит приложение в `%LOCALAPPDATA%\Lavunio`, создаёт ярлык и точку удаления. Портативная версия требует папку, в которую можно писать: иначе автообновление не сможет заменить файл.
+
+## Технологии
+
+- **Tauri 2** + Rust, WebView2;
+- ванильный JavaScript, HTML и CSS без фронтенд-фреймворка;
+- PostgreSQL + Rust/Axum в [Lavunio-API](https://github.com/tommy-whinston/Lavunio-API);
+- authlib-injector для входа в Minecraft через Lavunio ID.
+
+## Разработка
+
+Требования:
+
+- Windows 10/11 x64;
+- Node.js 22+;
+- Rust stable (MSVC) и Visual Studio Build Tools с C++;
+- WebView2 Runtime;
+- Java — для запуска Minecraft.
+
+```powershell
+npm ci
+npm run dev
+```
+
+Проверки:
+
+```powershell
+npm run test:headless
+npm run smoke
+```
+
+Сборка портативной версии и установщика:
+
+```powershell
+build-installer.bat
+```
+
+Результат: `Lavunio.exe`, `Lavunio Setup.exe` и NSIS-установщик в `src-tauri/target-msvc/release/bundle/nsis/`.
+
+## Релиз
+
+Релиз собирается локально скриптом:
+
+```powershell
+npm run release -- --version 0.23.91 --notes "Что изменилось"
+```
+
+Скрипт требует чистый git, закрытый лаунчер и ключ подписи обновлений в `~/.lavunio/release-signing-key.pem`. Он собирает установщик, подписывает манифест обновления, создаёт тег и публикует GitHub Release.
 
 ## Код-подпись
 
-Бинарные файлы Lavunio подписываются через **SignPath Foundation** (code signing для open-source проектов). Подписанный установщик и портативная версия публикуются на странице [Releases](https://github.com/tommy-whinston/Lavunio/releases).
+Сейчас бинарные файлы Lavunio **не подписаны Authenticode**. Заявка в **SignPath Foundation** находится на рассмотрении. После одобрения подпись будет встроена в GitHub Actions; инструкция и список секретов — в [docs/SIGNING.md](docs/SIGNING.md).
+
+## Структура
+
+```text
+src/                 интерфейс лаунчера
+src-tauri/           Tauri-приложение, Rust-команды, игра и обновления
+tools/               headless-тесты, smoke, скриншоты, релиз
+docs/                документация по аккаунтам, командам, публикации и подписи
+.github/workflows/   CI, uptime API и сборка для SignPath
+```
+
+## API
+
+Серверная часть: [tommy-whinston/Lavunio-API](https://github.com/tommy-whinston/Lavunio-API).  
+Публичный API: [api.lavunio.pro](https://api.lavunio.pro).
 
 ## Лицензия
 
-Проект распространяется по лицензии [Apache License 2.0](LICENSE).
+Проект распространяется по [Apache License 2.0](LICENSE).
 
-## План развития
-
-Смотри [ROADMAP.md](ROADMAP.md) — там этапы, задачи и правила для разработки.
-
-## Переход с TMStore
-
-При первом запуске Lavunio переносит настройки, аккаунты и состояние библиотеки из `%APPDATA%\TMStore` в `%APPDATA%\Lavunio`. Старый каталог `TMStore-Catalog` остаётся доступен для предыдущих версий, а новый лаунчер использует `Lavunio-Catalog`.
+Lavunio не связан с Mojang Studios или Microsoft. Minecraft — торговая марка Mojang Studios.

@@ -51,18 +51,18 @@ jobs:
                 await github.rest.issues.create({
                   owner,
                   repo,
-                  title: 'API Lavunio недоступен',
+                  title: 'Lavunio API is unreachable',
                   labels: [label],
                   body: [
-                    'Проверка `https://api.lavunio.pro/v1/health` не прошла.',
+                    'Health check `https://api.lavunio.pro/v1/health` failed.',
                     '',
-                    `Код ответа: \`${process.env.HEALTH_CODE || 'нет ответа'}\``,
+                    `HTTP status: \`${process.env.HEALTH_CODE || 'no response'}\``,
                     '',
                     '```',
                     (process.env.HEALTH_BODY || '').slice(0, 4000),
                     '```',
                     '',
-                    `Время: ${new Date().toISOString()}`
+                    `Checked at: ${new Date().toISOString()}`
                   ].join('\n')
                 });
               }
@@ -74,7 +74,7 @@ jobs:
                 owner,
                 repo,
                 issue_number: issue.number,
-                body: `API снова доступен (${new Date().toISOString()}). Закрываю инцидент.`
+                body: `API is reachable again (${new Date().toISOString()}). Closing the incident.`
               });
               await github.rest.issues.update({
                 owner,

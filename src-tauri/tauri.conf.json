@@ -57,9 +57,9 @@
       "icons/icon.ico"
     ],
     "publisher": "Lavunio",
-    "shortDescription": "Lavunio",
-    "longDescription": "Lavunio вЂ” РјР°РіР°Р·РёРЅ СЂРµР¶РёРјРѕРІ Minecraft СЃ Р°РєРєР°СѓРЅС‚Р°РјРё Lavunio ID",
-    "copyright": "В© Lavunio",
+    "shortDescription": "Lavunio - Minecraft modpack launcher",
+    "longDescription": "Lavunio is a Minecraft modpack launcher with Lavunio ID accounts, skins, teams and automatic updates.",
+    "copyright": "Copyright (c) 2026 Lavunio",
     "category": "Game",
     "windows": {
       "nsis": {

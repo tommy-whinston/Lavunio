@@ -2,14 +2,11 @@
 /src-tauri/target
 /src-tauri/target-msvc
 /src-tauri/gen
-/legacy-electron/node_modules
-/legacy-electron/dist
-/legacy-egui/target
 *.exe
 *.pdb
 *.log
 /screenshot*.png
 /tools/smoke/artifacts/
 /tools/shots/artifacts/
-REFACTOR_PLAN.md
-ROADMAP.md
+.DS_Store
+Thumbs.db

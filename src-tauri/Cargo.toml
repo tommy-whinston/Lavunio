@@ -2,7 +2,7 @@
 name = "lavunio"
 version = "0.23.90"
 description = "Lavunio - Minecraft modpack launcher with Lavunio ID accounts"
-authors = ["TM"]
+authors = ["Lavunio"]
 license = "Apache-2.0"
 edition = "2021"
 
