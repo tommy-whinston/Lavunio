@@ -727,7 +727,7 @@ function renderRoleEditor(role) {
     </div>
     <div class="field">
       <label for="team-role-name">${tKey("team.role.name")}</label>
-      <input id="team-role-name" type="text" maxlength="32" value="${isNew ? '' : escapeHtml(role.name)}">
+      <input id="team-role-name" type="text" maxlength="64" value="${isNew ? '' : escapeHtml(role.name)}">
     </div>
     ${ROLE_PERMISSION_GROUPS.map((group) => `
       <div class="team-perm-group">
