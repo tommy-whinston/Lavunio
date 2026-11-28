@@ -250,6 +250,7 @@ pub struct ModeState {
     pub playtime_secs: u64,
     pub last_played_at: u64,
     pub sessions: Vec<PlaySession>,
+    pub playtime_migrated: bool,
     pub skipped_version: Option<String>,
     pub install_dir: Option<String>,
     pub library_dirty: bool,

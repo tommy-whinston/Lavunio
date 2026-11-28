@@ -180,7 +180,7 @@ impl Store {
         version: &str,
         install_dir: Option<&str>,
     ) -> Result<(), String> {
-        let (playtime_secs, last_played_at, sessions) = self
+        let (playtime_secs, last_played_at, sessions, playtime_migrated) = self
             .state
             .get(mode_id)
             .map(|state| {
@@ -188,6 +188,7 @@ impl Store {
                     state.playtime_secs,
                     state.last_played_at,
                     state.sessions.clone(),
+                    state.playtime_migrated,
                 )
             })
             .unwrap_or_default();
@@ -202,6 +203,7 @@ impl Store {
                 playtime_secs,
                 last_played_at,
                 sessions,
+                playtime_migrated,
                 skipped_version: None,
                 install_dir: install_dir.map(str::to_string),
                 library_dirty: true,

@@ -4,7 +4,7 @@ use crate::models::{ModeState, PendingPlaytime, PlaySession};
 use crate::state::AppState;
 use crate::util::{now_ms, open_path};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use tauri::State;
 use uuid::Uuid;
 
@@ -207,22 +207,72 @@ pub fn game_add_playtime(
 
 #[tauri::command]
 pub async fn playtime_sync(state: State<'_, AppState>) -> Result<Value, String> {
-    let (user_id, pending) = {
+    let user_id = {
         let store = state.store.lock().unwrap();
-        (
-            store
-                .lavunio
-                .user
-                .as_ref()
-                .map(|user| user.id.clone())
-                .unwrap_or_default(),
-            store.pending_playtime.clone(),
-        )
+        store
+            .lavunio
+            .user
+            .as_ref()
+            .map(|user| user.id.clone())
+            .unwrap_or_default()
     };
     if user_id.is_empty() {
-        return Ok(json!({ "ok": true, "synced": 0, "pending": pending.len() }));
+        let pending = state.store.lock().unwrap().pending_playtime.len();
+        return Ok(json!({ "ok": true, "synced": 0, "pending": pending }));
     }
 
+    // One-time migration of playtime accumulated before server sync existed.
+    {
+        let mut store = state.store.lock().unwrap();
+        let pending_by_mode: HashMap<String, u64> = store
+            .pending_playtime
+            .iter()
+            .filter(|item| item.user_id == user_id)
+            .fold(HashMap::new(), |mut totals, item| {
+                *totals.entry(item.mode_id.clone()).or_default() += item.seconds;
+                totals
+            });
+        let mut additions = Vec::new();
+        for (mode_id, mode_state) in store.state.iter_mut() {
+            if mode_state.playtime_migrated {
+                continue;
+            }
+            let already_queued = pending_by_mode.get(mode_id).copied().unwrap_or(0);
+            let mut remaining = mode_state.playtime_secs.saturating_sub(already_queued);
+            let ended_at = if mode_state.last_played_at > 0 {
+                mode_state.last_played_at
+            } else {
+                now_ms()
+            };
+            let mut offset = 0u64;
+            while remaining > 0 {
+                let chunk = remaining.min(7 * 24 * 60 * 60);
+                let chunk_ended = ended_at.saturating_sub(offset.saturating_mul(1000));
+                additions.push(PendingPlaytime {
+                    user_id: user_id.clone(),
+                    mode_id: mode_id.clone(),
+                    session_id: Uuid::new_v4().to_string(),
+                    seconds: chunk,
+                    started_at: chunk_ended.saturating_sub(chunk.saturating_mul(1000)),
+                    ended_at: chunk_ended,
+                });
+                offset = offset.saturating_add(chunk);
+                remaining -= chunk;
+            }
+            mode_state.playtime_migrated = true;
+        }
+        if !additions.is_empty() {
+            store.pending_playtime.extend(additions);
+            if store.pending_playtime.len() > 500 {
+                let excess = store.pending_playtime.len() - 500;
+                store.pending_playtime.drain(0..excess);
+            }
+            let _ = store.save_pending_playtime();
+        }
+        let _ = store.save_state();
+    }
+
+    let pending = state.store.lock().unwrap().pending_playtime.clone();
     let mut synced = 0;
     for item in &pending {
         if item.user_id != user_id {
