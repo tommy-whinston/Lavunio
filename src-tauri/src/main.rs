@@ -97,7 +97,22 @@ fn toggle_tray_menu(app: &AppHandle, cursor: tauri::PhysicalPosition<f64>) {
 }
 
 fn main() {
+    // Режим применения обновления: отдельный процесс до инициализации Tauri
+    // и плагина single-instance, чтобы не конфликтовать с запущенным лаунчером.
+    #[cfg(windows)]
+    {
+        let update_args: Vec<String> = std::env::args().collect();
+        if update_args.len() >= 4 && update_args[1] == "--apply-update" {
+            if let Ok(wait_pid) = update_args[2].parse::<u32>() {
+                let target = std::path::PathBuf::from(&update_args[3]);
+                update::apply_update_now(&target, wait_pid);
+            }
+            return;
+        }
+    }
+
     logging::init();
+    update::cleanup_stale_downloads();
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app);

@@ -400,33 +400,66 @@ fn ps_escape(path: &PathBuf) -> String {
     path.to_string_lossy().replace('\'', "''")
 }
 
-fn build_portable_update_script(
-    pid: u32,
-    source: &PathBuf,
-    target: &PathBuf,
-    restart: bool,
-) -> String {
-    let source = ps_escape(source);
-    let target = ps_escape(target);
-    let backup = format!("{target}.old");
-    let restart_line = if restart {
-        format!("Start-Process -FilePath '{target}'")
-    } else {
-        String::new()
+/* Подмена файлов лаунчера. Rename работает даже на запущенном exe,
+   поэтому вся замена — переименование, копия и бэкап, без внешних скриптов. */
+fn apply_portable_update_files(target: &PathBuf, source: &PathBuf) -> Result<(), String> {
+    let backup = target.with_extension("old.exe");
+    if backup.exists() {
+        let _ = std::fs::remove_file(&backup);
+    }
+    std::fs::rename(target, &backup).map_err(|e| {
+        format!("Не удалось освободить файл лаунчера: {e}")
+    })?;
+    match std::fs::copy(source, target) {
+        Ok(_) => {
+            let _ = std::fs::remove_file(&backup);
+            Ok(())
+        }
+        Err(e) => {
+            let _ = std::fs::rename(&backup, target);
+            Err(format!("Не удалось заменить файл лаунчера: {e}"))
+        }
+    }
+}
+
+/* Отдельный процесс (скачанный exe) применяет обновление после выхода
+   лаунчера и запускает новую версию. */
+#[cfg(windows)]
+pub fn apply_update_now(target: &PathBuf, wait_pid: u32) {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE,
     };
-    format!(
-        "Wait-Process -Id {pid} -Timeout 60 -ErrorAction SilentlyContinue; \
-$source = '{source}'; $target = '{target}'; $backup = '{backup}'; \
-Copy-Item -LiteralPath $target -Destination $backup -Force -ErrorAction SilentlyContinue; \
-$done = $false; \
-for ($i = 0; $i -lt 120; $i++) {{ \
-  try {{ Copy-Item -LiteralPath $source -Destination $target -Force -ErrorAction Stop; $done = $true; break }} \
-  catch {{ Start-Sleep -Milliseconds 250 }} \
-}}; \
-if ($done) {{ Remove-Item -LiteralPath $backup -Force -ErrorAction SilentlyContinue }}; \
-{restart_line}; \
-Remove-Item -LiteralPath $source -Force -ErrorAction SilentlyContinue"
-    )
+
+    let exited = unsafe {
+        let handle = OpenProcess(PROCESS_SYNCHRONIZE, 0, wait_pid);
+        if handle.is_null() {
+            true
+        } else {
+            let exited = WaitForSingleObject(handle, 60_000) == 0;
+            CloseHandle(handle);
+            exited
+        }
+    };
+    let self_exe = std::env::current_exe().unwrap_or_default();
+    match apply_portable_update_files(target, &self_exe) {
+        Ok(()) => {
+            if exited {
+                let _ = Command::new(target).spawn();
+            }
+        }
+        Err(error) => {
+            eprintln!("self-update failed: {error}");
+        }
+    }
+}
+
+/* Скачанные временные файлы чистим при старте новой версии. */
+pub fn cleanup_stale_downloads() {
+    let temp = std::env::temp_dir();
+    for name in ["Lavunio-update.exe", "Lavunio-Setup-latest.exe"] {
+        let _ = std::fs::remove_file(temp.join(name));
+    }
 }
 
 fn spawn_hidden_powershell(script: &str) -> Result<(), String> {
@@ -530,8 +563,23 @@ pub async fn install_update(
             let target = std::env::current_exe()
                 .map_err(|e| format!("Не удалось определить файл лаунчера: {e}"))?;
             ensure_target_writable(&target)?;
-            let script = build_portable_update_script(std::process::id(), &path, &target, true);
-            spawn_hidden_powershell(&script)
+            // Скачанный exe станет отдельным процессом применения обновления:
+            // дождётся выхода лаунчера (фронтенд закроет его сам), подменит
+            // файлы и запустит новую версию. Без PowerShell.
+            let mut helper = Command::new(&path);
+            helper
+                .arg("--apply-update")
+                .arg(std::process::id().to_string())
+                .arg(&target);
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                helper.creation_flags(0x08000000);
+            }
+            helper
+                .spawn()
+                .map_err(|e| format!("Не удалось запустить обновление: {e}"))?;
+            Ok(())
         }
     })
     .await
@@ -617,50 +665,24 @@ mod tests {
     }
 
     #[test]
-    fn portable_script_escapes_paths() {
-        let script = build_portable_update_script(
-            42,
-            &PathBuf::from("C:\\Temp\\new's exe.exe"),
-            &PathBuf::from("C:\\Program Files\\Lavunio\\Lavunio.exe"),
-            true,
-        );
-        assert!(script.contains("Wait-Process -Id 42"));
-        assert!(script.contains("new''s exe.exe"));
-        assert!(
-            script.contains("Start-Process -FilePath 'C:\\Program Files\\Lavunio\\Lavunio.exe'")
-        );
-    }
-
-    #[cfg(windows)]
-    #[test]
-    fn portable_script_replaces_target_after_process_exit() {
-        use std::os::windows::process::CommandExt;
-
+    fn portable_update_replaces_target_and_recovers() {
         let base =
-            std::env::temp_dir().join(format!("lavunio updater test {}", std::process::id()));
+            std::env::temp_dir().join(format!("lavunio update test {}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
-        let source = base.join("new exe.exe");
+        let source = base.join("downloaded.exe");
         let target = base.join("Lavunio.exe");
         std::fs::write(&source, b"new-version").unwrap();
         std::fs::write(&target, b"old-version").unwrap();
 
-        let mut dummy = Command::new("cmd")
-            .args(["/C", "ping", "-n", "2", "127.0.0.1"])
-            .creation_flags(0x08000000)
-            .spawn()
-            .unwrap();
-        let script = build_portable_update_script(dummy.id(), &source, &target, false);
+        apply_portable_update_files(&target, &source).unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"new-version");
+        assert!(!target.with_extension("old.exe").exists());
 
-        let mut command = Command::new("powershell");
-        command.args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script]);
-        command.creation_flags(0x08000000);
-        let status = command.status().unwrap();
-        let _ = dummy.wait();
-
-        assert!(status.success(), "powershell updater failed");
-        assert_eq!(std::fs::read_to_string(&target).unwrap(), "new-version");
-        assert!(!source.exists(), "downloaded update should be removed");
+        // Файл обновления недоступен — цель восстанавливается из бэкапа.
+        let missing = base.join("missing.exe");
+        assert!(apply_portable_update_files(&target, &missing).is_err());
+        assert_eq!(std::fs::read(&target).unwrap(), b"new-version");
         let _ = std::fs::remove_dir_all(&base);
     }
 }

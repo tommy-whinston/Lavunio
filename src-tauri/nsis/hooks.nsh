@@ -14,22 +14,17 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
-  ; Older updaters restart tmstore.exe or tm-launcher.exe. Keep compatibility
-  ; copies so the first update after the rename does not leave the app closed.
-  IfFileExists "$INSTDIR\lavunio.exe" 0 LavunioCompatDone
-    CopyFiles /SILENT "$INSTDIR\lavunio.exe" "$INSTDIR\tmstore.exe"
-    CopyFiles /SILENT "$INSTDIR\lavunio.exe" "$INSTDIR\tm-launcher.exe"
-  LavunioCompatDone:
-
   ; Drop the old TMStore uninstall entry if it points to this directory.
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TMStore" "InstallLocation"
   StrCmp $0 $INSTDIR 0 LavunioUninstallKeyReady
     DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\TMStore"
   LavunioUninstallKeyReady:
 
-  ; Remove old shortcuts left by TMStore.
+  ; Remove old shortcuts and legacy compatibility copies left by TMStore.
   Delete "$SMPROGRAMS\TMStore.lnk"
   Delete "$DESKTOP\TMStore.lnk"
+  Delete "$INSTDIR\tmstore.exe"
+  Delete "$INSTDIR\tm-launcher.exe"
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
