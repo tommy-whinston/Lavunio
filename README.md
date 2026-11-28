@@ -18,6 +18,10 @@ Lavunio — игровой лаунчер команды **TM** для Windows 1
 
 Бинарные файлы Lavunio подписываются через **SignPath Foundation** (code signing для open-source проектов). Подписанный установщик и портативная версия публикуются на странице [Releases](https://github.com/tommy-whinston/Lavunio/releases).
 
+## Лицензия
+
+Проект распространяется по лицензии [Apache License 2.0](LICENSE).
+
 ## План развития
 
 Смотри [ROADMAP.md](ROADMAP.md) — там этапы, задачи и правила для разработки.
