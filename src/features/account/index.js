@@ -9,6 +9,8 @@ import { tKey } from '../../i18n/index.js';
 import { toast } from '../../ui/toast.js';
 import { openProfile, uploadLavunioSkin, deleteLavunioSkin } from '../profile/actions.js';
 import { loadNotifications, updateNotificationsBadge, closeNotifications } from '../notifications/index.js';
+import { renderLibrary } from '../library/view.js';
+import { syncCloudState } from '../library/sync.js';
 
 let accountActions = {
   updateSocialNav: () => {},
@@ -342,6 +344,12 @@ function applyLavunioSession(status, register) {
   accountActions.loadFriends(true);
   accountActions.updateSocialNav();
   const user = status && status.user;
+  if (user) {
+    syncCloudState().then(() => {
+      renderLibrary();
+      accountActions.renderStore();
+    }).catch(() => {});
+  }
   const needsCode = !!(user && !user.emailVerified);
   const name = user ? lavunioName(user) : '';
   toast(

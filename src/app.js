@@ -9,6 +9,7 @@ import { lavunioLoggedIn } from './core/lavunio.js';
 import { els } from './core/elements.js';
 import { configureCatalogGrid } from './features/catalog/grid.js';
 import { renderLibrary } from './features/library/view.js';
+import { syncCloudState } from './features/library/sync.js';
 import { renderProfile } from './features/profile/view.js';
 import { configureProfileActions, openProfile, bindProfileView, openSkinModal } from './features/profile/actions.js';
 import { configureSettings, bindSettings, fillSettingsForm, applyRamLimit } from './features/settings/view.js';
@@ -245,6 +246,13 @@ async function init() {
     updateSidebar();
     heartbeatPresence();
     loadNotifications();
+    if (S.lavunio && (S.lavunio.hasSession || S.lavunio.user)) {
+      syncCloudState().then(() => {
+        renderStore();
+        renderLibrary();
+        updateSidebar();
+      }).catch(() => {});
+    }
     requestAnimationFrame(() => { $('app').scrollTop = 0; });
 
     if (S.modes.length) {
@@ -588,6 +596,7 @@ async function handleCardAction(modeId, action, autoPlay = false) {
       renderLibrary();
       if (S.view === 'detail' && S.selectedId === modeId) renderDetail();
       toast(tKey("mode.added.to.library"), 'ok');
+      if (api.librarySync) api.librarySync().catch(() => {});
     } catch (err) {
       toast(tKey("failed.to.add.mode") + " " + err, 'error');
     }
@@ -614,6 +623,7 @@ async function handleCardAction(modeId, action, autoPlay = false) {
       renderLibrary();
       if (S.view === 'detail' && S.selectedId === modeId) renderDetail();
       toast(hidden ? tKey("mode.hidden") : tKey("mode.restored.to.library"), 'ok');
+      if (api.librarySync) api.librarySync().catch(() => {});
     } catch (err) {
       toast((hidden ? tKey("app.failed.hide.mode") : tKey("app.failed.unhide.mode")) + ' ' + err, 'error');
     }
@@ -630,6 +640,7 @@ async function handleCardAction(modeId, action, autoPlay = false) {
       renderLibrary();
       if (S.view === 'detail' && S.selectedId === modeId) renderDetail();
       toast(tKey("mode.removed.from.library.2"), 'ok');
+      if (api.librarySync) api.librarySync().catch(() => {});
     } catch (err) {
       toast(tKey("app.failed.remove.library") + ' ' + err, 'error');
     }

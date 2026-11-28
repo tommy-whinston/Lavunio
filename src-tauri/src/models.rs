@@ -252,6 +252,24 @@ pub struct ModeState {
     pub sessions: Vec<PlaySession>,
     pub skipped_version: Option<String>,
     pub install_dir: Option<String>,
+    pub library_dirty: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct PendingPlaytime {
+    pub user_id: String,
+    pub mode_id: String,
+    pub session_id: String,
+    pub seconds: u64,
+    pub started_at: u64,
+    pub ended_at: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct SyncState {
+    pub library_seeded: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]

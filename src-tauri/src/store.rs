@@ -1,4 +1,6 @@
-use crate::models::{LavunioSession, Mode, ModeState, ModeStates, RemoteCache, Settings};
+use crate::models::{
+    LavunioSession, Mode, ModeState, ModeStates, PendingPlaytime, RemoteCache, Settings, SyncState,
+};
 use crate::secrets;
 use crate::util::{now_ms, read_json, write_bytes, write_json};
 use std::fs;
@@ -84,6 +86,7 @@ pub struct Store {
     pub settings: Settings,
     pub state: ModeStates,
     pub lavunio: LavunioSession,
+    pub pending_playtime: Vec<PendingPlaytime>,
 }
 
 impl Store {
@@ -118,6 +121,7 @@ impl Store {
         let _ = write_json(&dir.join("settings.json"), &settings);
 
         let mut state: ModeStates = read_json(&dir.join("mode-state.json")).unwrap_or_default();
+        let mut sync: SyncState = read_json(&dir.join("sync.json")).unwrap_or_default();
         let mut migrated = false;
         for mode_state in state.values_mut() {
             if mode_state.library.is_none() {
@@ -125,15 +129,28 @@ impl Store {
                 migrated = true;
             }
         }
+        if !sync.library_seeded {
+            for mode_state in state.values_mut() {
+                if mode_state.library == Some(true) {
+                    mode_state.library_dirty = true;
+                    migrated = true;
+                }
+            }
+            sync.library_seeded = true;
+            let _ = write_json(&dir.join("sync.json"), &sync);
+        }
         if migrated {
             let _ = write_json(&dir.join("mode-state.json"), &state);
         }
+        let pending_playtime: Vec<PendingPlaytime> =
+            read_json(&dir.join("pending-playtime.json")).unwrap_or_default();
         let lavunio = load_lavunio_session(&dir);
         Self {
             dir,
             settings,
             state,
             lavunio,
+            pending_playtime,
         }
     }
 
@@ -151,6 +168,10 @@ impl Store {
 
     pub fn save_state(&self) -> Result<(), String> {
         write_json(&self.path("mode-state.json"), &self.state)
+    }
+
+    pub fn save_pending_playtime(&self) -> Result<(), String> {
+        write_json(&self.path("pending-playtime.json"), &self.pending_playtime)
     }
 
     pub fn set_mode_installed(
@@ -183,6 +204,7 @@ impl Store {
                 sessions,
                 skipped_version: None,
                 install_dir: install_dir.map(str::to_string),
+                library_dirty: true,
             },
         );
         self.save_state()
@@ -195,6 +217,7 @@ impl Store {
             .or_insert_with(ModeState::default);
         state.library = Some(library);
         state.hidden = false;
+        state.library_dirty = true;
         self.save_state()
     }
 
@@ -204,13 +227,8 @@ impl Store {
             .entry(mode_id.to_string())
             .or_insert_with(ModeState::default);
         state.hidden = hidden;
-        if hidden {
-            if state.library.is_none() {
-                state.library = Some(state.installed);
-            }
-        } else {
-            state.library = Some(true);
-        }
+        state.library = Some(true);
+        state.library_dirty = true;
         self.save_state()
     }
 

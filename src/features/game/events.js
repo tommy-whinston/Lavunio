@@ -52,6 +52,7 @@ export function onGameEvent(ev) {
       if (mode) {
         const st = S.state[mode.id] || {};
         S.state[mode.id] = { ...st, installed: true, version: mode.version, installedAt: Date.now(), library: true, hidden: false };
+        if (api.librarySync) api.librarySync().catch(() => {});
       }
       if (finished) finishDownload(finished.id, 'completed');
       toast(tKey("mode.installed"), 'ok');
@@ -97,7 +98,11 @@ export function onGameEvent(ev) {
           lastPlayedAt: endedAt,
           sessions
         };
-        if (api.addPlaytime) api.addPlaytime(ev.modeId, seconds, startedAt).catch(() => {});
+        if (api.addPlaytime) {
+          api.addPlaytime(ev.modeId, seconds, startedAt, null, endedAt)
+            .then(() => (api.playtimeSync ? api.playtimeSync() : null))
+            .catch(() => {});
+        }
         S.sessionStartedAt = 0;
         if (S.view === 'detail' && isCurrent) renderDetail();
         renderLibrary();

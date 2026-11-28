@@ -269,6 +269,8 @@ fn main() {
             commands::game_set_hidden,
             commands::game_skip_update,
             commands::game_add_playtime,
+            commands::playtime_sync,
+            commands::library_sync,
             commands::game_mark_launched,
             commands::game_open_mode_folder,
             update::check_update,

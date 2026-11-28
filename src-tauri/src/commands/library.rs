@@ -1,10 +1,12 @@
-use super::blocking;
+use super::{blocking, publisher_request};
 use crate::game;
-use crate::models::{ModeState, PlaySession};
+use crate::models::{ModeState, PendingPlaytime, PlaySession};
 use crate::state::AppState;
 use crate::util::{now_ms, open_path};
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use tauri::State;
+use uuid::Uuid;
 
 #[tauri::command]
 pub fn game_uninstall(state: State<'_, AppState>, mode_id: String) -> Value {
@@ -62,6 +64,25 @@ pub fn game_prepare_repair(state: State<'_, AppState>, mode_id: String) -> Resul
     Ok(json!({ "ok": true }))
 }
 
+async fn push_library_state(
+    state: &AppState,
+    mode_id: &str,
+    library: bool,
+    hidden: bool,
+) -> Result<(), String> {
+    let path = format!("/v1/me/library/{mode_id}");
+    if library {
+        publisher_request(state, "PUT", path, Some(json!({ "hidden": hidden }))).await?;
+    } else {
+        publisher_request(state, "DELETE", path, None).await?;
+    }
+    let mut store = state.store.lock().unwrap();
+    if let Some(mode_state) = store.state.get_mut(mode_id) {
+        mode_state.library_dirty = false;
+    }
+    store.save_state()
+}
+
 #[tauri::command]
 pub fn game_set_library(state: State<'_, AppState>, mode_id: String, library: bool) -> Value {
     let mut store = state.store.lock().unwrap();
@@ -116,33 +137,221 @@ pub fn game_add_playtime(
     mode_id: String,
     seconds: u64,
     started_at: Option<u64>,
+    session_id: Option<String>,
+    ended_at: Option<u64>,
 ) -> Value {
     let mut store = state.store.lock().unwrap();
-    let mode_state = store.state.entry(mode_id).or_insert_with(Default::default);
-    mode_state.playtime_secs = mode_state.playtime_secs.saturating_add(seconds);
-    let ended_at = now_ms();
-    if seconds > 0 {
-        mode_state.sessions.push(PlaySession {
-            started_at: started_at
-                .unwrap_or_else(|| ended_at.saturating_sub(seconds.saturating_mul(1000))),
-            ended_at,
-            seconds,
-        });
-        if mode_state.sessions.len() > 20 {
-            mode_state.sessions.remove(0);
+    let user_id = store
+        .lavunio
+        .user
+        .as_ref()
+        .map(|user| user.id.clone())
+        .unwrap_or_default();
+    let ended_at = ended_at.unwrap_or_else(now_ms);
+    let started_at =
+        started_at.unwrap_or_else(|| ended_at.saturating_sub(seconds.saturating_mul(1000)));
+
+    let (playtime_secs, last_played_at, sessions) = {
+        let mode_state = store
+            .state
+            .entry(mode_id.clone())
+            .or_insert_with(ModeState::default);
+        mode_state.playtime_secs = mode_state.playtime_secs.saturating_add(seconds);
+        mode_state.last_played_at = ended_at;
+        if seconds > 0 {
+            mode_state.sessions.push(PlaySession {
+                started_at,
+                ended_at,
+                seconds,
+            });
+            if mode_state.sessions.len() > 20 {
+                mode_state.sessions.remove(0);
+            }
         }
+        (
+            mode_state.playtime_secs,
+            mode_state.last_played_at,
+            mode_state.sessions.clone(),
+        )
+    };
+
+    if seconds > 0 && !user_id.is_empty() {
+        let session_id = session_id
+            .filter(|value| !value.trim().is_empty())
+            .unwrap_or_else(|| Uuid::new_v4().to_string());
+        store.pending_playtime.push(PendingPlaytime {
+            user_id,
+            mode_id,
+            session_id,
+            seconds,
+            started_at,
+            ended_at,
+        });
+        if store.pending_playtime.len() > 500 {
+            store.pending_playtime.remove(0);
+        }
+        let _ = store.save_pending_playtime();
     }
-    mode_state.last_played_at = ended_at;
+
     let response = json!({
         "ok": true,
-        "playtimeSecs": mode_state.playtime_secs,
-        "lastPlayedAt": mode_state.last_played_at,
-        "sessions": &mode_state.sessions,
+        "playtimeSecs": playtime_secs,
+        "lastPlayedAt": last_played_at,
+        "sessions": sessions,
     });
     match store.save_state() {
         Ok(()) => response,
         Err(err) => json!({ "ok": false, "error": err }),
     }
+}
+
+#[tauri::command]
+pub async fn playtime_sync(state: State<'_, AppState>) -> Result<Value, String> {
+    let (user_id, pending) = {
+        let store = state.store.lock().unwrap();
+        (
+            store
+                .lavunio
+                .user
+                .as_ref()
+                .map(|user| user.id.clone())
+                .unwrap_or_default(),
+            store.pending_playtime.clone(),
+        )
+    };
+    if user_id.is_empty() {
+        return Ok(json!({ "ok": true, "synced": 0, "pending": pending.len() }));
+    }
+
+    let mut synced = 0;
+    for item in &pending {
+        if item.user_id != user_id {
+            continue;
+        }
+        let payload = json!({
+            "sessionId": item.session_id,
+            "modeSlug": item.mode_id,
+            "seconds": item.seconds,
+            "startedAt": item.started_at,
+            "endedAt": item.ended_at,
+        });
+        match publisher_request(
+            state.inner(),
+            "POST",
+            "/v1/me/playtime".to_string(),
+            Some(payload),
+        )
+        .await
+        {
+            Ok(_) => {
+                let mut store = state.store.lock().unwrap();
+                store
+                    .pending_playtime
+                    .retain(|queued| queued.session_id != item.session_id);
+                let _ = store.save_pending_playtime();
+                synced += 1;
+            }
+            Err(err) => {
+                crate::logging::error("playtime sync", &err);
+                break;
+            }
+        }
+    }
+
+    let pending = state.store.lock().unwrap().pending_playtime.len();
+    Ok(json!({ "ok": true, "synced": synced, "pending": pending }))
+}
+
+#[tauri::command]
+pub async fn library_sync(state: State<'_, AppState>) -> Result<Value, String> {
+    let dirty: Vec<(String, bool, bool)> = {
+        let store = state.store.lock().unwrap();
+        store
+            .state
+            .iter()
+            .filter(|(_, mode_state)| mode_state.library_dirty)
+            .map(|(mode_id, mode_state)| {
+                (
+                    mode_id.clone(),
+                    mode_state.library.unwrap_or(false),
+                    mode_state.hidden,
+                )
+            })
+            .collect()
+    };
+    let mut pushed = 0;
+    for (mode_id, library, hidden) in &dirty {
+        match push_library_state(state.inner(), mode_id, *library, *hidden).await {
+            Ok(()) => pushed += 1,
+            Err(err) => {
+                crate::logging::error("library sync", &err);
+                break;
+            }
+        }
+    }
+
+    let server =
+        match publisher_request(state.inner(), "GET", "/v1/me/library".to_string(), None).await {
+            Ok(server) => server,
+            Err(err) => {
+                let store = state.store.lock().unwrap();
+                return Ok(json!({
+                    "ok": true,
+                    "synced": false,
+                    "pushed": pushed,
+                    "error": err,
+                    "state": &store.state,
+                }));
+            }
+        };
+
+    let mut server_slugs = HashSet::new();
+    let mut store = state.store.lock().unwrap();
+    if let Some(items) = server.as_array() {
+        for item in items {
+            let Some(slug) = item.get("slug").and_then(Value::as_str) else {
+                continue;
+            };
+            let mode_state = store.state.entry(slug.to_string()).or_default();
+            mode_state.library = Some(true);
+            mode_state.hidden = item.get("hidden").and_then(Value::as_bool).unwrap_or(false);
+            mode_state.library_dirty = false;
+            let playtime = item
+                .get("playtimeSecs")
+                .and_then(Value::as_u64)
+                .unwrap_or(0);
+            if playtime > mode_state.playtime_secs {
+                mode_state.playtime_secs = playtime;
+            }
+            let last_played = item
+                .get("lastPlayedAt")
+                .and_then(Value::as_str)
+                .and_then(|value| chrono::DateTime::parse_from_rfc3339(value).ok())
+                .map(|value| value.timestamp_millis().max(0) as u64)
+                .unwrap_or(0);
+            if last_played > mode_state.last_played_at {
+                mode_state.last_played_at = last_played;
+            }
+            server_slugs.insert(slug.to_string());
+        }
+    }
+    for (slug, mode_state) in store.state.iter_mut() {
+        if mode_state.library == Some(true)
+            && !mode_state.library_dirty
+            && !server_slugs.contains(slug)
+        {
+            mode_state.library = Some(false);
+        }
+    }
+    store.save_state()?;
+    let state_value = serde_json::to_value(&store.state).map_err(|error| error.to_string())?;
+    Ok(json!({
+        "ok": true,
+        "synced": true,
+        "pushed": pushed,
+        "items": server,
+        "state": state_value,
+    }))
 }
 
 #[tauri::command]

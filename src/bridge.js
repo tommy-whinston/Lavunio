@@ -185,7 +185,9 @@
     setLibrary: (modeId, library) => invoke("game_set_library", { modeId, library }),
     setHidden: (modeId, hidden) => invoke("game_set_hidden", { modeId, hidden }),
     gameSkipUpdate: (modeId, version) => invoke("game_skip_update", { modeId, version }),
-    addPlaytime: (modeId, seconds, startedAt) => invoke("game_add_playtime", { modeId, seconds, startedAt }),
+    addPlaytime: (modeId, seconds, startedAt, sessionId, endedAt) => invoke("game_add_playtime", { modeId, seconds, startedAt, sessionId, endedAt }),
+    playtimeSync: () => invoke("playtime_sync"),
+    librarySync: () => invoke("library_sync"),
     markLaunched: (modeId) => invoke("game_mark_launched", { modeId }),
     openModeFolder: (modeId) => invoke("game_open_mode_folder", { modeId }),
     onGameEvent: (cb) => listen("game:event", (e) => cb(e.payload))
