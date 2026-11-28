@@ -65,7 +65,7 @@ build-installer.bat
 
 ## CI и релиз
 
-GitHub Actions собирает и тестирует проект в `.github/workflows/build.yml`. Workflow запускается вручную или по тегу `v*`, собирает портативную версию и NSIS-установщик и загружает артефакты.
+GitHub Actions собирает и тестирует проект в `.github/workflows/build.yml`. Workflow запускается вручную, по тегу `v*` и в pull request, собирает портативную версию и NSIS-установщик и загружает артефакты.
 
 Локальный релиз:
 
