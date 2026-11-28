@@ -218,6 +218,14 @@ export function bindTeams() {
   }
 }
 
+/* Бейдж верификации команды: печать с галочкой, цвет из темы. */
+export function verifiedBadgeSvg() {
+  return '<svg class="verified-badge" viewBox="0 0 16 16" aria-hidden="true">'
+    + '<circle cx="8" cy="8" r="7" fill="currentColor"/>'
+    + '<path d="M4.7 8.2l2.3 2.3 4.3-4.7" fill="none" stroke="var(--panel)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>'
+    + '</svg>';
+}
+
 function teamCardHtml(team) {
   const avatar = team.avatarUrl
     ? `<span class="team-card-avatar image" style="background-image:url('${escapeHtml(team.avatarUrl)}')"></span>`
@@ -239,7 +247,7 @@ function teamCardHtml(team) {
         <div class="team-card-head">
           ${avatar}
           <div class="team-card-copy">
-            <div class="team-card-title">${escapeHtml(team.title)}${team.verified ? ' <span class="team-verified">✓</span>' : ''}</div>
+            <div class="team-card-title">${escapeHtml(team.title)}${team.verified ? ' ' + verifiedBadgeSvg() : ''}</div>
             <div class="team-card-slug">@${escapeHtml(team.slug)}</div>
           </div>
           ${team.role ? `<span class="team-role-badge">${escapeHtml(teamRoleLabel(team.role))}</span>` : ''}
@@ -1036,7 +1044,7 @@ export function renderTeamPage(team, profile) {
         ${avatar}
       </div>
       <div class="profile-hero-main team-hero-main">
-        <h1>${escapeHtml(data.title || team.title)}${data.verified ? ' <span class="team-verified">✓</span>' : ''}</h1>
+        <h1>${escapeHtml(data.title || team.title)}${data.verified ? ' ' + verifiedBadgeSvg() : ''}</h1>
         <div class="profile-handle">@${escapeHtml(data.slug || team.slug)}</div>
         <div class="profile-badges team-badges">
           ${role ? `<span class="profile-badge team-role-badge">${escapeHtml(teamRoleLabel(role))}</span>` : ''}

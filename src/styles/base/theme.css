@@ -329,9 +329,7 @@
   box-shadow: inset 2px 0 0 var(--accent-line);
 }
 
-/* --- Команды: компактные карточки без пустых баннеров --- */
-.team-card-banner { display: none; }
-.team-card-body { padding: 16px; }
+/* --- Команды: круглые аватары карточек и страницы --- */
 .team-card-avatar,
 .team-page-avatar { border-radius: 50%; }
 

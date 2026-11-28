@@ -58,3 +58,12 @@
 .tag-pill.balance { --tag-color: var(--ok); }
 .tag-pill.fix { --tag-color: var(--warn); }
 .tag-pill.tech { --tag-color: var(--muted); }
+
+/* Бейдж верификации команды (печать с галочкой), масштаб — от размера шрифта. */
+.verified-badge {
+  width: 0.95em;
+  height: 0.95em;
+  vertical-align: -0.12em;
+  color: var(--accent-2);
+  flex: 0 0 auto;
+}

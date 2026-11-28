@@ -9,6 +9,7 @@ import { formatDateTime } from '../../core/format.js';
 import { isInstalled, isVisibleInLibrary, modeSub } from '../../core/modes.js';
 import { imageSrc, wireImage } from '../catalog/cards.js';
 import { teamRoleLabel } from '../../core/labels.js';
+import { verifiedBadgeSvg } from '../teams/index.js';
 import { isOwnUsername, friendByUsername } from '../../core/social.js';
 import { applyLavunioAvatar } from '../../core/lavunio.js';
 import { getLocalProfileBanner } from '../../core/profile-banner.js';
@@ -38,7 +39,7 @@ export function profileTeamCardsHtml(profile) {
         ${team.bannerUrl ? '' : `<span class="profile-team-card-mark">${escapeHtml(String(team.title || '?').slice(0, 2).toUpperCase())}</span>`}
       </span>
       <span class="profile-team-card-copy">
-        <b>${escapeHtml(team.title)}${team.verified ? ' <span class="profile-team-verified">✓</span>' : ''}</b>
+        <b>${escapeHtml(team.title)}${team.verified ? ' ' + verifiedBadgeSvg() : ''}</b>
         <span>@${escapeHtml(team.slug)}</span>
       </span>
       <span class="profile-team-card-role">${escapeHtml(teamRoleLabel(team.role))}</span>
