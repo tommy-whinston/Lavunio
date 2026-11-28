@@ -1,5 +1,5 @@
 use crate::events::GameEvent;
-use crate::models::{Author, BuildInfo, CatalogPage, CatalogQuery, Mode, Settings};
+use crate::models::{Author, BuildInfo, CatalogPage, CatalogQuery, Mode};
 use crate::util::{format_error, safe_join, sha256_file, write_json};
 use reqwest::blocking::{Client, Response};
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE, RANGE, USER_AGENT};
@@ -14,11 +14,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 use url::Url;
 
-pub const API: &str = "https://api.github.com";
 pub const DEFAULT_API_URL: &str = "https://api.lavunio.pro";
-pub const CATALOG_URL: &str =
-    "https://raw.githubusercontent.com/tommy-whinston/Lavunio-Catalog/main/modes/modes.json";
-pub const RAW: &str = "https://raw.githubusercontent.com";
 
 pub fn api_base_url() -> Option<String> {
     std::env::var("LAVUNIO_API_URL")
@@ -50,62 +46,12 @@ fn download_client() -> &'static Client {
     })
 }
 
-pub fn raw_url(repo: &str, branch: &str, segments: &[&str]) -> Result<String, String> {
-    let mut url = Url::parse(&format!("{RAW}/{repo}/{branch}/"))
-        .map_err(|e| format!("Некорректный адрес GitHub: {e}"))?;
-    {
-        let mut path = url
-            .path_segments_mut()
-            .map_err(|_| "Некорректный адрес GitHub".to_string())?;
-        for segment in segments {
-            path.push(segment);
-        }
-    }
-    Ok(url.to_string())
-}
-
-pub fn api_url(repo: &str, tail: &[&str]) -> Result<Url, String> {
-    let mut url = Url::parse(&format!("{API}/repos/{repo}/"))
-        .map_err(|e| format!("Некорректный репозиторий: {e}"))?;
-    {
-        let mut path = url
-            .path_segments_mut()
-            .map_err(|_| "Некорректный репозиторий".to_string())?;
-        for segment in tail {
-            path.push(segment);
-        }
-    }
-    Ok(url)
-}
-
 fn auth_headers(token: Option<&str>) -> Vec<(&'static str, String)> {
     let mut headers = vec![(USER_AGENT.as_str(), "Lavunio".to_string())];
     if let Some(token) = token.filter(|t| !t.trim().is_empty()) {
         headers.push((AUTHORIZATION.as_str(), format!("Bearer {}", token.trim())));
     }
     headers
-}
-
-fn get_json(url: &str, token: Option<&str>) -> Result<Value, String> {
-    let mut req = client()
-        .get(url)
-        .header(ACCEPT, "application/vnd.github+json");
-    for (k, v) in auth_headers(token) {
-        req = req.header(k, v);
-    }
-    let res = req
-        .send()
-        .map_err(|e| format!("Нет связи с GitHub: {}", format_error(e)))?;
-    let status = res.status();
-    let data: Value = res.json().unwrap_or_else(|_| Value::Null);
-    if !status.is_success() {
-        let message = data
-            .get("message")
-            .and_then(Value::as_str)
-            .unwrap_or("ошибка GitHub API");
-        return Err(format!("GitHub API ({status}): {message}"));
-    }
-    Ok(data)
 }
 
 pub fn api_request_json(
@@ -247,129 +193,6 @@ pub fn api_request_bytes(
         return Err(message.to_string());
     }
     Ok(data)
-}
-
-/// Читает modes.json из настроенного источника. Сначала catalogUrl, затем GitHub как резерв.
-pub fn fetch_remote_modes(
-    repo: &str,
-    catalog_url: &str,
-    token: Option<&str>,
-) -> Result<Vec<Mode>, String> {
-    let catalog_url = catalog_url.trim();
-    let mut catalog_error: Option<String> = None;
-
-    if !catalog_url.is_empty() {
-        match fetch_catalog(catalog_url, token) {
-            Ok(modes) => return Ok(modes),
-            Err(err) => catalog_error = Some(err),
-        }
-    }
-
-    if repo.trim().is_empty() {
-        return match catalog_error {
-            Some(err) => Err(err),
-            None => Ok(Vec::new()),
-        };
-    }
-
-    match fetch_repo_modes(repo) {
-        Ok(modes) if !modes.is_empty() => Ok(modes),
-        Ok(_) => match catalog_error {
-            Some(err) => Err(err),
-            None => Ok(Vec::new()),
-        },
-        Err(err) => match catalog_error {
-            Some(catalog_err) => Err(format!("{catalog_err}; резервный GitHub: {err}")),
-            None => Err(err),
-        },
-    }
-}
-
-fn fetch_catalog(url: &str, token: Option<&str>) -> Result<Vec<Mode>, String> {
-    let mut request = client().get(url);
-    let github = Url::parse(url)
-        .ok()
-        .and_then(|parsed| parsed.host_str().map(str::to_owned))
-        .map(|host| {
-            host.eq_ignore_ascii_case("raw.githubusercontent.com")
-                || host.eq_ignore_ascii_case("api.github.com")
-        })
-        .unwrap_or(false);
-    for (key, value) in auth_headers(token.filter(|_| github)) {
-        request = request.header(key, value);
-    }
-    let res = request
-        .send()
-        .map_err(|err| format!("Не удалось загрузить каталог: {}", format_error(err)))?;
-    let status = res.status();
-    if !status.is_success() {
-        return Err(format!("Каталог: HTTP {status}"));
-    }
-    let data: Value = res
-        .json()
-        .map_err(|e| format!("Не удалось прочитать каталог: {e}"))?;
-    parse_modes(data)
-}
-
-fn fetch_repo_modes(repo: &str) -> Result<Vec<Mode>, String> {
-    let mut not_found = false;
-    let mut last_error: Option<String> = None;
-    for branch in ["main", "master"] {
-        for segments in [&["modes", "modes.json"][..], &["modes.json"][..]] {
-            let url = raw_url(repo, branch, segments)?;
-            match client().get(&url).send() {
-                Ok(res) => {
-                    let status = res.status();
-                    if status == reqwest::StatusCode::NOT_FOUND {
-                        not_found = true;
-                        continue;
-                    }
-                    if !status.is_success() {
-                        last_error = Some(format!("GitHub ответил {status}"));
-                        continue;
-                    }
-                    let data: Value = res
-                        .json()
-                        .map_err(|e| format!("Не удалось прочитать modes.json: {e}"))?;
-                    return parse_modes(data);
-                }
-                Err(err) => {
-                    last_error = Some(format!("Ошибка запроса к GitHub: {}", format_error(err)));
-                }
-            }
-        }
-    }
-    if not_found {
-        return Ok(Vec::new());
-    }
-    Err(last_error.unwrap_or_else(|| "Не удалось загрузить modes.json".to_string()))
-}
-
-fn parse_modes(data: Value) -> Result<Vec<Mode>, String> {
-    let Some(items) = data.get("modes").and_then(Value::as_array) else {
-        return Err("В каталоге нет массива modes".to_string());
-    };
-    let mut modes = Vec::new();
-    for item in items {
-        match serde_json::from_value::<Mode>(item.clone()) {
-            Ok(mut mode) if !mode.id.trim().is_empty() => {
-                // GitHub-каталог не должен подсовывать внешние картинки:
-                // в офлайн-режиме используем только локальную заглушку.
-                mode.image_url = None;
-                mode.image = None;
-                mode.screenshots.clear();
-                if let Some(author) = mode.author.as_mut() {
-                    author.avatar = None;
-                }
-                for author in mode.authors.iter_mut() {
-                    author.avatar = None;
-                }
-                modes.push(mode);
-            }
-            _ => {}
-        }
-    }
-    Ok(modes)
 }
 
 pub fn fetch_api_modes(api_base: &str) -> Result<Vec<Mode>, String> {
@@ -632,8 +455,6 @@ pub struct Manifest {
     pub generated_at: Option<String>,
     pub archive: Option<ArchiveMeta>,
     pub files: HashMap<String, FileMeta>,
-    #[serde(skip)]
-    pub branch: String,
 }
 
 fn parse_manifest(value: Value) -> Result<Manifest, String> {
@@ -664,44 +485,6 @@ fn parse_manifest(value: Value) -> Result<Manifest, String> {
         }
     }
     Ok(manifest)
-}
-
-pub fn fetch_manifest(
-    repo: &str,
-    token: Option<&str>,
-    mode_id: &str,
-    mode_title: &str,
-) -> Result<Manifest, String> {
-    let mut last_error: Option<String> = None;
-
-    for branch in ["main", "master"] {
-        let url = raw_url(repo, branch, &["modes", mode_id, "manifest.json"])?;
-        let mut req = client().get(&url);
-        for (k, v) in auth_headers(token) {
-            req = req.header(k, v);
-        }
-        match req.send() {
-            Ok(res) => {
-                if res.status().is_success() {
-                    let data: Value = res
-                        .json()
-                        .map_err(|e| format!("Некорректный manifest.json: {e}"))?;
-                    let mut manifest = parse_manifest(data)?;
-                    manifest.branch = branch.to_string();
-                    return Ok(manifest);
-                }
-                last_error = Some(format!("manifest.json ({})", res.status()));
-            }
-            Err(err) => last_error = Some(format_error(err)),
-        }
-    }
-
-    Err(format!(
-        "Сборка «{mode_title}» не найдена в репозитории. Залей файлы в modes/{mode_id}/ или публикуй кнопкой «+».{}",
-        last_error
-            .map(|e| format!(" ({e})"))
-            .unwrap_or_default()
-    ))
 }
 
 pub fn fetch_api_build(api_base: &str, mode_id: &str) -> Result<(Manifest, ArchiveMeta), String> {
@@ -1054,11 +837,9 @@ fn extract_archive(zip_path: &Path, dest: &Path) -> Result<(), String> {
 
 fn sync_build_archive(
     mode: &Mode,
-    settings: &Settings,
     game_dir: &Path,
     manifest: &Manifest,
     archive: &ArchiveMeta,
-    branch: &str,
     local_path: &Path,
     local: &Manifest,
     cancel: &AtomicBool,
@@ -1130,27 +911,16 @@ fn sync_build_archive(
     let mut offset = 0u64;
     for (index, part) in parts.iter().enumerate() {
         let part_path = cache_dir.join(format!("part-{}", index + 1));
-        let url = if let Some(url) = part.url.as_deref().filter(|url| !url.is_empty()) {
-            url.to_string()
-        } else {
-            raw_url(
-                &settings.github_repo,
-                branch,
-                &["modes", &mode.id, &part.path],
-            )?
-        };
-        let token = if url.starts_with("https://raw.githubusercontent.com/")
-            || url.starts_with("https://api.github.com/")
-        {
-            Some(settings.github_token.as_str())
-        } else {
-            None
-        };
+        let url = part
+            .url
+            .as_deref()
+            .filter(|url| !url.is_empty())
+            .ok_or_else(|| format!("В релизе «{}» нет ссылки на файл", mode.title))?;
         let mut last_emit = 0u64;
         let download = download_file_resumable(
-            &url,
+            url,
             &part_path,
-            token,
+            None,
             cancel,
             part.size,
             part.sha256.as_deref(),
@@ -1203,80 +973,32 @@ fn sync_build_archive(
     Ok(())
 }
 
-fn fetch_github_build(
-    mode: &Mode,
-    settings: &Settings,
-) -> Result<(Manifest, ArchiveMeta, String), String> {
-    let mut manifest = fetch_manifest(
-        &settings.github_repo,
-        Some(&settings.github_token),
-        &mode.id,
-        &mode.title,
-    )?;
-    if manifest.version.is_empty() {
-        manifest.version = mode.version.clone();
-    }
-    let branch = if manifest.branch.is_empty() {
-        "main".to_string()
-    } else {
-        manifest.branch.clone()
-    };
-    let Some(archive) = manifest.archive.clone() else {
-        return Err(
-            "Этот режим использует старый формат. Перепубликуйте его в Lavunio Publisher."
-                .to_string(),
-        );
-    };
-    Ok((manifest, archive, branch))
-}
-
 pub fn sync_build(
     mode: &Mode,
-    settings: &Settings,
     game_dir: &Path,
     cancel: &AtomicBool,
     on_event: &mut dyn FnMut(GameEvent),
 ) -> Result<(), String> {
     on_event(GameEvent::Status("Проверка режима".into()));
 
-    let manifest;
-    let archive;
-    let mut branch = String::new();
-    if let Some(api_base) = api_base_url() {
-        match fetch_api_build(&api_base, &mode.id) {
-            Ok((api_manifest, api_archive)) => {
-                crate::logging::log(format!(
-                    "build: api mode={} version={}",
-                    mode.id, api_manifest.version
-                ));
-                manifest = api_manifest;
-                archive = api_archive;
-            }
-            Err(err) => {
-                crate::logging::error("api build", &err);
-                let (github_manifest, github_archive, github_branch) =
-                    fetch_github_build(mode, settings)?;
-                manifest = github_manifest;
-                archive = github_archive;
-                branch = github_branch;
-            }
-        }
-    } else {
-        let (github_manifest, github_archive, github_branch) = fetch_github_build(mode, settings)?;
-        manifest = github_manifest;
-        archive = github_archive;
-        branch = github_branch;
-    }
+    let api_base = api_base_url()
+        .ok_or_else(|| "Lavunio API не настроен. Сборку скачать нельзя.".to_string())?;
+    let (manifest, archive) = fetch_api_build(&api_base, &mode.id).map_err(|err| {
+        crate::logging::error("api build", &err);
+        err
+    })?;
+    crate::logging::log(format!(
+        "build: api mode={} version={}",
+        mode.id, manifest.version
+    ));
 
     let local_path = game_dir.join(".manifest.json");
     let local: Manifest = crate::util::read_json(&local_path).unwrap_or_default();
     sync_build_archive(
         mode,
-        settings,
         game_dir,
         &manifest,
         &archive,
-        &branch,
         &local_path,
         &local,
         cancel,

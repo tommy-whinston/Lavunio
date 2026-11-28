@@ -53,31 +53,26 @@ pub(crate) fn read_limited(path: &str, limit: u64, label: &str) -> Result<Vec<u8
 }
 
 pub(crate) async fn load_modes(state: &AppState) -> Vec<Mode> {
-    let (repo, token, cached) = {
+    let cached = {
         let store = state.store.lock().unwrap();
-        (
-            store.settings.github_repo.clone(),
-            store.settings.github_token.clone(),
-            store.read_cached_modes(),
-        )
+        store.read_cached_modes()
     };
 
     let remote: Result<Vec<Mode>, String> = match blocking(move || {
-        if let Some(api_base) = net::api_base_url() {
-            match net::fetch_api_modes(&api_base) {
-                Ok(modes) if !modes.is_empty() => {
-                    crate::logging::log(format!("catalog: API loaded {} modes", modes.len()));
-                    return Ok(modes);
-                }
-                Ok(_) => crate::logging::log("catalog: API returned no modes; using GitHub"),
-                Err(err) => crate::logging::error("catalog API", &err),
+        let Some(api_base) = net::api_base_url() else {
+            return Err("Lavunio API не настроен".to_string());
+        };
+        match net::fetch_api_modes(&api_base) {
+            Ok(modes) if !modes.is_empty() => {
+                crate::logging::log(format!("catalog: API loaded {} modes", modes.len()));
+                Ok(modes)
+            }
+            Ok(_) => Err("API вернул пустой каталог".to_string()),
+            Err(err) => {
+                crate::logging::error("catalog API", &err);
+                Err(err)
             }
         }
-        net::fetch_remote_modes(
-            &repo,
-            net::CATALOG_URL,
-            Some(token.as_str()).filter(|value| !value.trim().is_empty()),
-        )
     })
     .await
     {

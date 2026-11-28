@@ -95,22 +95,11 @@ impl Store {
 
         let mut settings: Settings = read_json(&dir.join("settings.json"))
             .unwrap_or_else(|| Settings::with_default_dir(&default_dir));
-        crate::logging::log(format!(
-            "store: dir={} repo={}",
-            dir.display(),
-            settings.github_repo
-        ));
+        crate::logging::log(format!("store: dir={}", dir.display()));
         if settings.dir.trim().is_empty() {
             settings.dir = default_dir.clone();
         }
         settings.remember_install_dir();
-        if settings.github_repo.trim().is_empty()
-            || settings.github_repo == "tommy-whinston/TMLauncher"
-            || settings.github_repo == "tommy-whinston/TMStore"
-            || settings.github_repo == "tommy-whinston/TMStore-Catalog"
-        {
-            settings.github_repo = "tommy-whinston/Lavunio-Catalog".to_string();
-        }
         if settings.launcher_width < 980.0 {
             settings.launcher_width = 1200.0;
         }

@@ -262,7 +262,7 @@ fn run(
                 .map(|m| !m.version.is_empty() && m.version != mode.version)
                 .unwrap_or(true);
         if needs_sync {
-            match sync_build(mode, settings, &game_dir, cancel, on_event) {
+            match sync_build(mode, &game_dir, cancel, on_event) {
                 Ok(()) => {}
                 // Если сборка уже стоит, а сеть отвалилась — даём играть оффлайн.
                 Err(err) if !install_only && local.is_some() => {
