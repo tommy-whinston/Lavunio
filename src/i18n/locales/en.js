@@ -1024,7 +1024,7 @@ export const EN = {
   "team.image.none": "No image",
   "team.image.saved": "Image updated",
   "team.avatar.hint": "Square image 512×512, PNG/JPEG/WebP, up to 2 MB.",
-  "team.banner.hint": "Wide image 1600×400, PNG/JPEG/WebP, up to 2 MB.",
+  "team.banner.hint": "Horizontal image 4:1 — 1600×400 or 2560×1440 (YouTube banner size), PNG/JPEG/WebP, up to 2 MB.",
   "team.archive.hint": "The team will be hidden from the catalog and members will lose access.",
   "teams.news.hint": "The first line becomes the title.",
   "teams.one.only": "You can create only one team.",

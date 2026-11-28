@@ -1028,7 +1028,7 @@ export const RU = {
   "team.image.none": "Не загружен",
   "team.image.saved": "Изображение обновлено",
   "team.avatar.hint": "Квадратная картинка 512×512, PNG/JPEG/WebP, до 2 МБ.",
-  "team.banner.hint": "Горизонтальная картинка 1600×400, PNG/JPEG/WebP, до 2 МБ.",
+  "team.banner.hint": "Горизонтальная картинка 4:1 — 1600×400 или 2560×1440 (как на YouTube), PNG/JPEG/WebP, до 2 МБ.",
   "team.archive.hint": "Команда скроется из каталога, участники потеряют доступ.",
   "teams.news.hint": "Первая строка станет заголовком.",
   "teams.one.only": "Можно создать только одну команду.",
