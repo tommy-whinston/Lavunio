@@ -6,6 +6,8 @@
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Latest release](https://img.shields.io/github/v/release/tommy-whinston/Lavunio)](https://github.com/tommy-whinston/Lavunio/releases)
 
+Планы и ближайшие задачи — в [ROADMAP.md](ROADMAP.md).
+
 ## Возможности
 
 - Каталог модпаков с поиском и рекомендацией дня.
