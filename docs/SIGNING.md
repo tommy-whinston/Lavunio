@@ -1,8 +1,33 @@
-# Code signing with SignPath Foundation
+# Code signing
 
-Lavunio is applying to the [SignPath Foundation](https://signpath.org/) open-source code signing program.
+Lavunio release binaries are **not Authenticode-signed** yet.
 
-Current status: **application submitted, waiting for review**. Until it is approved, release binaries are not Authenticode-signed.
+## Status
+
+The [SignPath Foundation](https://signpath.org/) application was reviewed in November 2026 and was **not approved**. The Foundation program looks for established public trust and visibility: GitHub stars, forks and contributors, external articles and discussions, institutional backing, and sustained activity. The decision is not a judgment on the quality of the project.
+
+## Options
+
+### Paid SignPath subscription
+
+This is the fastest route if signing is needed soon. The GitHub Actions integration in this repository is already prepared for SignPath.
+
+Request a quote through [SignPath subscription options](https://docs.signpath.io/change-subscription), then configure the repository variables and token listed below.
+
+### Reapply to the Foundation later
+
+The project can reapply after it has gained broader recognition. Useful signals include:
+
+- GitHub stars, forks, contributors and regular outside issues/PRs;
+- independent articles, YouTube videos, Reddit or Stack Overflow mentions;
+- sustained release cadence and a public changelog;
+- community adoption and long-term maintenance.
+
+There are no guaranteed thresholds. Reapply when there is real evidence, not only a larger version number.
+
+### Alternative code signing certificate
+
+An OV/EV code signing certificate from a CA such as Certum, SSL.com or DigiCert is another option. Azure Trusted Signing may also be available if the project and publisher meet its eligibility requirements. These options require identity or organization validation, and SmartScreen reputation still builds over time.
 
 ## What will be signed
 
@@ -12,11 +37,11 @@ Current status: **application submitted, waiting for review**. Until it is appro
 
 The Ed25519 signature of the update manifest is independent of Authenticode and remains in place.
 
-## Build workflow
+## SignPath integration
 
 `.github/workflows/build.yml` builds the Windows artifacts and uploads them as the `lavunio-unsigned` GitHub Actions artifact. The SignPath step is skipped until the repository variables and token are configured.
 
-Required repository configuration after approval:
+Required repository configuration when SignPath is active:
 
 | Name | Type | Value |
 | --- | --- | --- |
@@ -39,7 +64,7 @@ Get-AuthenticodeSignature '.\Lavunio Setup.exe' | Format-List Status, StatusMess
 
 ## Release integration
 
-After SignPath is active, signed artifacts should replace the unsigned files in the release script:
+When signing is active, signed artifacts should replace the unsigned files in the release script:
 
 1. Run the **Build** workflow for the version tag.
 2. Download the `lavunio-signed` artifact.
