@@ -48,18 +48,21 @@ export function profileTeamCardsHtml(profile) {
   `).join('')}</div>`;
 }
 
-export function profileLibraryCardsHtml(modes) {
+export function profileLibraryCardsHtml(modes, showInstalled = true) {
   if (!modes.length) return '<div class="profile-empty">' + tKey("library.is.empty") + '</div>';
-  return `<div class="profile-library-grid">${modes.map((mode) => `
+  return `<div class="profile-library-grid">${modes.map((mode) => {
+    const installed = showInstalled && isInstalled(mode);
+    return `
     <button class="profile-library-card" type="button" data-profile-mode="${escapeHtml(mode.id)}">
       <span class="profile-library-cover"><img src="${escapeHtml(imageSrc(mode))}" alt="" loading="lazy" data-profile-library-image data-mode-id="${escapeHtml(mode.id)}"></span>
       <span class="profile-library-copy">
         <b>${escapeHtml(mode.title)}</b>
         <span>${escapeHtml(modeSub(mode))}</span>
-        <span class="profile-library-state ${isInstalled(mode) ? 'installed' : ''}">${isInstalled(mode) ? tKey('sidebar.installed') : tKey('sidebar.inLibrary')}</span>
+        <span class="profile-library-state ${installed ? 'installed' : ''}">${installed ? tKey('sidebar.installed') : tKey('sidebar.inLibrary')}</span>
       </span>
     </button>
-  `).join('')}</div>`;
+  `;
+  }).join('')}</div>`;
 }
 
 export function profileModeCardsHtml(modes) {
@@ -184,7 +187,7 @@ export function renderProfile(profile) {
     </button>
   `).join('');
 
-  const libraryCards = profileLibraryCardsHtml(libraryModes.slice(0, 40));
+  const libraryCards = profileLibraryCardsHtml(libraryModes.slice(0, 40), own);
   const modeCards = profileModeCardsHtml(profile.modes || []);
   const teamCards = profileTeamCardsHtml(profile);
   const friendAddForm = `
@@ -311,7 +314,9 @@ export function renderProfile(profile) {
     if (friendItem) applyLavunioAvatar(el, friendItem);
   });
   els.profileContent.querySelectorAll('[data-profile-library-image]').forEach((el) => {
-    const mode = (S.modes || []).find((item) => String(item.id) === el.dataset.modeId);
+    const mode = (S.modes || []).find((item) => String(item.id) === el.dataset.modeId)
+      || (profile.library || []).find((item) => String(item.id) === el.dataset.modeId)
+      || (profile.modes || []).find((item) => String(item.id) === el.dataset.modeId);
     if (mode) wireImage(el, mode);
   });
 
