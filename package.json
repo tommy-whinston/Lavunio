@@ -1,7 +1,7 @@
 {
   "name": "lavunio",
   "productName": "Lavunio",
-  "version": "0.23.93",
+  "version": "0.23.94",
   "private": true,
   "description": "Lavunio - Minecraft modpack launcher with Lavunio ID accounts (Tauri)",
   "license": "Apache-2.0",
