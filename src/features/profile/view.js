@@ -62,6 +62,19 @@ export function profileLibraryCardsHtml(modes) {
   `).join('')}</div>`;
 }
 
+export function profileModeCardsHtml(modes) {
+  if (!modes.length) return '<div class="profile-empty">' + tKey("no.modes.yet") + '</div>';
+  return `<div class="profile-library-grid">${modes.map((mode) => `
+    <button class="profile-library-card" type="button" data-profile-mode="${escapeHtml(mode.id)}">
+      <span class="profile-library-cover"><img src="${escapeHtml(imageSrc(mode))}" alt="" loading="lazy" data-profile-library-image data-mode-id="${escapeHtml(mode.id)}"></span>
+      <span class="profile-library-copy">
+        <b>${escapeHtml(mode.title)}</b>
+        <span>${escapeHtml(modeSub(mode))}</span>
+      </span>
+    </button>
+  `).join('')}</div>`;
+}
+
 export function profileFriendsHtml() {
   const friends = S.friends || [];
   if (!friends.length) return '<div class="profile-empty">' + tKey("no.friends.yet") + '</div>';
@@ -114,14 +127,14 @@ export function renderProfile(profile) {
   const nameClass = String(display).length > 13 ? 'profile-name-xlong'
     : String(display).length > 10 ? 'profile-name-long' : '';
   const stats = profile.stats || {};
-  const libraryModes = own ? (S.modes || []).filter((mode) => isVisibleInLibrary(mode)) : [];
+  const libraryModes = own ? (S.modes || []).filter((mode) => isVisibleInLibrary(mode)) : (profile.library || []);
   const friends = own ? (S.friends || []) : [];
   const teams = profile.teams || [];
   const bannerUrl = getLocalProfileBanner(profile.username) || profile.bannerUrl || '';
 
   if (profileTabUser !== profile.username) {
     profileTabUser = profile.username;
-    profileTab = own ? 'library' : 'teams';
+    profileTab = 'library';
   }
 
   const tabs = own
@@ -131,6 +144,8 @@ export function renderProfile(profile) {
       { id: 'teams', label: tKey('teams.2'), count: teams.length }
     ]
     : [
+      { id: 'library', label: tKey('nav.library'), count: libraryModes.length },
+      { id: 'modes', label: tKey('modes'), count: (profile.modes || []).length },
       { id: 'teams', label: tKey('teams.2'), count: teams.length }
     ];
   if (!tabs.some((tab) => tab.id === profileTab)) profileTab = tabs[0].id;
@@ -146,7 +161,6 @@ export function renderProfile(profile) {
         ? `<button class="btn btn-primary" type="button" data-profile-action="chat" data-username="${escapeHtml(profile.username)}" data-name="${escapeHtml(display)}">${tKey("message")}</button>
            <button class="btn btn-ghost" type="button" data-profile-action="remove-friend" data-username="${escapeHtml(profile.username)}">${tKey("remove.friend.2")}</button>`
         : ''}
-      <button class="btn btn-ghost" type="button" data-profile-action="messages">${tKey("messages.title")}</button>
     `;
 
   const friendPreview = friends.slice(0, 4).map((item) => `
@@ -164,13 +178,14 @@ export function renderProfile(profile) {
     <button class="profile-social-preview" type="button" data-profile-team="${escapeHtml(team.slug)}" data-profile-team-title="${escapeHtml(team.title)}">
       <span class="profile-social-team-mark">${escapeHtml(String(team.title || '?').slice(0, 2).toUpperCase())}</span>
       <span class="profile-social-preview-copy">
-        <b>${escapeHtml(team.title)}${team.verified ? ' ✓' : ''}</b>
+        <b>${escapeHtml(team.title)}${team.verified ? ' ' + verifiedBadgeSvg() : ''}</b>
         <span>${escapeHtml(teamRoleLabel(team.role))}</span>
       </span>
     </button>
   `).join('');
 
   const libraryCards = profileLibraryCardsHtml(libraryModes.slice(0, 40));
+  const modeCards = profileModeCardsHtml(profile.modes || []);
   const teamCards = profileTeamCardsHtml(profile);
   const friendAddForm = `
     <form class="profile-add-friend" data-profile-form="friend" autocomplete="off">
@@ -224,13 +239,13 @@ export function renderProfile(profile) {
 
       <div class="profile-social-body">
         <div class="profile-social-main">
-          ${own ? `
-            <section class="profile-social-pane" data-profile-pane="library" ${profileTab !== 'library' ? 'hidden' : ''}>
-              <section class="profile-social-card">
-                <div class="profile-social-card-head"><h3>${tKey("nav.library")}</h3><span>${libraryModes.length}</span></div>
-                ${libraryCards}
-              </section>
+          <section class="profile-social-pane" data-profile-pane="library" ${profileTab !== 'library' ? 'hidden' : ''}>
+            <section class="profile-social-card">
+              <div class="profile-social-card-head"><h3>${tKey("nav.library")}</h3><span>${libraryModes.length}</span></div>
+              ${libraryCards}
             </section>
+          </section>
+          ${own ? `
             <section class="profile-social-pane" data-profile-pane="friends" ${profileTab !== 'friends' ? 'hidden' : ''}>
               <section class="profile-social-card">
                 <div class="profile-social-card-head"><h3>${tKey("friends")}</h3><span>${friends.length}</span></div>
@@ -239,7 +254,14 @@ export function renderProfile(profile) {
                 ${profileFriendsHtml()}
               </section>
             </section>
-          ` : ''}
+          ` : `
+            <section class="profile-social-pane" data-profile-pane="modes" ${profileTab !== 'modes' ? 'hidden' : ''}>
+              <section class="profile-social-card">
+                <div class="profile-social-card-head"><h3>${tKey("modes")}</h3><span>${(profile.modes || []).length}</span></div>
+                ${modeCards}
+              </section>
+            </section>
+          `}
           <section class="profile-social-pane" data-profile-pane="teams" ${profileTab !== 'teams' ? 'hidden' : ''}>
             <section class="profile-social-card">
               <div class="profile-social-card-head"><h3>${tKey("teams.2")}</h3><span>${teams.length}</span></div>

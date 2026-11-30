@@ -140,7 +140,7 @@ export function fallbackArt(mode) {
 }
 
 export function imageSrc(mode) {
-  return mode.imageUrl || mode.image || fallbackArt(mode);
+  return mode.imageUrl || mode.image || mode.coverUrl || fallbackArt(mode);
 }
 
 export function wireImage(img, mode) {
