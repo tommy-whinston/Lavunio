@@ -364,7 +364,7 @@
   .top-profile-copy { display: none; }
 }
 
-@media (max-width: 1240px) {
+@media (max-width: 1080px) {
   :root { --topbar-h: 104px; }
   #topbar {
     height: var(--topbar-h);
