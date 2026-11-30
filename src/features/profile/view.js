@@ -1,6 +1,6 @@
 'use strict';
 
-import { tKey } from '../../i18n/index.js';
+import { tKey, pluralKey } from '../../i18n/index.js';
 
 import { S } from '../../core/state.js';
 import { els } from '../../core/elements.js';
@@ -32,20 +32,38 @@ export function profileOnlineLabel(profile) {
 export function profileTeamCardsHtml(profile) {
   const teams = profile.teams || [];
   if (!teams.length) return '<div class="profile-empty">' + tKey("not.a.member.of") + '</div>';
-  return `<div class="profile-team-grid">${teams.map((team, index) => `
-    <button class="profile-team-card tone-${index % 3}" type="button" data-profile-team="${escapeHtml(team.slug)}" data-profile-team-title="${escapeHtml(team.title)}">
-      <span class="profile-team-card-glow"></span>
-      <span class="profile-team-card-thumb${team.bannerUrl ? ' has-image' : ''}"${team.bannerUrl ? ` style="background-image:url('${escapeHtml(team.bannerUrl)}')"` : ''}>
-        ${team.bannerUrl ? '' : `<span class="profile-team-card-mark">${escapeHtml(String(team.title || '?').slice(0, 2).toUpperCase())}</span>`}
-      </span>
-      <span class="profile-team-card-copy">
-        <b>${escapeHtml(team.title)}${team.verified ? ' ' + verifiedBadgeSvg() : ''}</b>
-        <span>@${escapeHtml(team.slug)}</span>
-      </span>
-      <span class="profile-team-card-role">${escapeHtml(teamRoleLabel(team.role))}</span>
-      <span class="profile-team-card-arrow">→</span>
-    </button>
-  `).join('')}</div>`;
+  return `<div class="team-grid">${teams.map((team) => {
+    const members = Number(team.membersCount) || 0;
+    const modes = Number(team.modesCount) || 0;
+    const followers = Number(team.followers) || 0;
+    const avatar = team.avatarUrl
+      ? `<span class="team-card-avatar image" style="background-image:url('${escapeHtml(team.avatarUrl)}')"></span>`
+      : `<span class="team-card-avatar">${escapeHtml(String(team.title || '?').slice(0, 2).toUpperCase())}</span>`;
+    const banner = team.bannerUrl
+      ? `<div class="team-card-banner" style="background-image:url('${escapeHtml(team.bannerUrl)}')"></div>`
+      : '<div class="team-card-banner"></div>';
+    return `
+    <article class="team-card" data-profile-team="${escapeHtml(team.slug)}" data-profile-team-title="${escapeHtml(team.title)}" role="button" tabindex="0">
+      ${banner}
+      <div class="team-card-body">
+        <div class="team-card-head">
+          ${avatar}
+          <div class="team-card-copy">
+            <div class="team-card-title">${escapeHtml(team.title)}${team.verified ? ' ' + verifiedBadgeSvg() : ''}</div>
+            <div class="team-card-slug">@${escapeHtml(team.slug)}</div>
+          </div>
+          <span class="team-role-badge">${escapeHtml(teamRoleLabel(team.role))}</span>
+        </div>
+        <p class="team-card-description">${escapeHtml(team.description || tKey("no.description"))}</p>
+        <div class="team-card-stats">
+          <span><b>${members}</b> ${pluralKey("members", members)}</span>
+          <span><b>${modes}</b> ${pluralKey("modes", modes)}</span>
+          <span><b>${followers}</b> ${pluralKey("followers", followers)}</span>
+        </div>
+      </div>
+    </article>
+  `;
+  }).join('')}</div>`;
 }
 
 export function profileLibraryCardsHtml(modes, showInstalled = true) {
