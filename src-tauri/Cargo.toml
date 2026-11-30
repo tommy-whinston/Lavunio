@@ -1,6 +1,6 @@
 [package]
 name = "lavunio"
-version = "0.23.91"
+version = "0.23.92"
 description = "Lavunio - Minecraft modpack launcher with Lavunio ID accounts"
 authors = ["Lavunio"]
 license = "Apache-2.0"
