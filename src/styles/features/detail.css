@@ -141,6 +141,7 @@
 .meta-item {
   display: flex;
   flex-direction: column;
+  justify-content: center;
   gap: 3px;
   min-width: 0;
   padding: 10px 16px;
@@ -168,7 +169,7 @@
   flex-direction: column;
   justify-content: center;
   gap: 8px;
-  padding-left: 16px;
+  padding: 8px 0 8px 16px;
   border-left: 1px solid var(--border);
 }
 .detail-folder-actions .btn { width: 100%; }
@@ -732,7 +733,7 @@
   .detail-folder-actions {
     flex: 1 1 auto;
     flex-direction: row;
-    padding-left: 0;
+    padding: 0;
     border-left: 0;
   }
   .detail-folder-actions .btn { width: auto; }
