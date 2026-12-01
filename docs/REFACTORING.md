@@ -24,8 +24,10 @@ headless-тесты интерфейса, CI и подписанные обно�
 Отдельно аудит API нашёл критические баги прав и целостности: эскалация до
 владельца команды, обход подтверждения email через Yggdrasil, доверие к
 клиентским хэшам загружаемых сборок и пропажа опубликованного режима при
-обновлении. Они вынесены в раздел 3.0 и должны быть закрыты до косметического
-рефакторинга.
+обновлении. Аудит лаунчера — критическое удаление папок через `mode_id`
+(например, `"."` удаляет весь каталог игры), гонку игровых задач и установку
+без транзакции. Они вынесены в разделы 3.0–3.2 и должны быть закрыты до
+косметического рефакторинга.
 
 Это лечится модульным рефакторингом. Полный rewrite на React/Next/microservices
 не нужен и будет дороже, чем навести порядок в текущей архитектуре.
@@ -39,7 +41,7 @@ headless-тесты интерфейса, CI и подписанные обно�
 | Состояние | `src/core/state.js` — один объект `S` на 115 полей |
 | IPC | 156 Tauri-команд; 155 методов в `src/bridge.js`; типы не описаны |
 | Рендеринг | 68 вызовов `innerHTML` в JS |
-| Rust лаунчера | 21 файл, ~6 800 строк; 99 `unwrap()` / 3 `expect()` (включая тесты); 195 `Result<..., String>` |
+| Rust лаунчера | 21 файл, ~7 350 строк; 156 команд, 114 из них `Result<Value, String>`; 56 `lock().unwrap()`; 13 тестов |
 | Крупнейшие Rust-файлы лаунчера | `game.rs` — 1063 строки; `net.rs` — 1044; `update.rs` — 565 |
 | API | 35 файлов, ~12 400 строк; 135 handlers; 116 зарегистрированных маршрутов |
 | SQL | 317 вызовов `sqlx::query*`; из них 27 — кортежи `query_as::<_, (...)>` |
@@ -113,6 +115,99 @@ headless-тесты интерфейса, CI и подписанные обно�
   (`tests/api.rs:511-514`), нет теста S3 complete и негативных тестов
   Yggdrasil. Исправление: матрица ролей, тесты загрузок, unverified-пользователь.
 
+### 3.1. Критические и высокие находки frontend
+
+- **F1. Публикатор и модерация недоступны из навигации.** В `index.html`
+  есть только store/library/team/admin; `#side-publisher` и `#side-moderator`
+  отсутствуют. `updatePublisherNav`/`updateModerationNav` пытаются их скрыть,
+  но это no-op (`app.js:697-736`). Headless-тесты вызывают
+  `LavunioDebug.showSection('publisher')` напрямую, поэтому не ловят регрессию.
+  Исправление: route table + nav entries; тест, кликающий каждую видимую вкладку.
+- **F2. Refresh сессии может воскресить logout.** `refreshLavunioStatus`
+  (`account/index.js:108-122`) вызывается при открытии аккаунта и фокусе окна;
+  после logout старый in-flight запрос может снова записать пользователя.
+  Исправление: session epoch/AbortController, единый session store.
+- **F3. `id`, `slug` и `username` путаются.** Team page передаёт `mode.slug`
+  в `openDetail` (`teams/index.js:1100`), а `modeById` ищет только `id`
+  (`modes.js:119-123`); publisher инвалидирует кэш новостей по slug
+  (`publisher/index.js:439`), а кэш ключуется по id (`news/index.js:24`);
+  follows хранит username, а сравнивается с id (`store/view.js:315-317`,
+  `detail/actions.js:434`). Исправление: канонические ключи и фикстуры,
+  где id/slug/username различаются.
+- **F4. Тесты обходят реальный bridge.** Mock определяет ~59 из 159 команд,
+  а Proxy возвращает `undefined` для неизвестных; `bridge.js` не загружается
+  без Tauri; фикстуры используют `id = slug = username`. Исправление:
+  strict mock, который падает на неизвестной команде; контрактный тест bridge;
+  фикстуры с разными значениями; unit-тесты core.
+- **F5. Два дерева i18n и эвристический перевод.** `i18n/index.js` импортирует
+  legacy `en.js` (822 фразы), `patterns.js` (84 паттерна) и keyed-локали;
+  815 legacy-ключей дублируют RU. Исправление: одно keyed-дерево, явный
+  `serverText` map, удаление legacy после миграции, проверка неиспользуемых ключей.
+- **F6. Тихие no-op из-за устаревших DOM-контрактов.** Шесть `els`-полей
+  равны null (`side-lib-count`, `side-installed-count`, `team-stat-mine`,
+  `detail-team`, `store-news`, `store-news-list`), поэтому счётчики и новости
+  молча не работают; `S.teamRoles` используется, но не объявлен; pause/retry/
+  remove/clear в downloads недостижимы. Исправление: падать на отсутствующем ID
+  в dev-режиме, удалить мёртвый код и состояние, route table.
+
+### 3.2. Критические находки лаунчера
+
+- **L1. Удаление произвольных папок через `mode_id`.** `game::uninstall`
+  отбрасывает только пустую строку, `..`, `/` и `\` (`game.rs:315-327`).
+  `"."` проходит, `base.join(".")` — это `base`, поэтому удаляются
+  `base/games` и весь `base`. `"games"`, `"mods"`, `"versions"` удаляют
+  общие папки. `resolve_game_dir` при первом запуске переносит
+  `base/<mode.id>` в `base/games/<mode.id>` (`329-342`), поэтому режим с id
+  `mods` утащит общую папку модов. `settings_save` принимает произвольный
+  `dir` (`commands/system.rs:136-149`). Исправление: `ModeId` newtype,
+  reserved-name deny list, canonical prefix checks, только `games/<id>`,
+  убрать legacy-fallback, тесты для `.`, `mods`, `games`.
+- **L2. Webview полностью доверяет 156 командам.** CSP выключен, глобальный
+  Tauri API включён (см. P0), а команды позволяют читать/загружать
+  произвольные файлы (`commands/publisher.rs`, `commands/game.rs`), подменять
+  `java_path` и запускать его (`commands/system.rs:136-149`,
+  `game.rs:985-998`), ставить обновление по URL/SHA из frontend
+  (`update.rs:460-520`). Исправление: отдельные capabilities для main/tray,
+  opaque file handles вместо путей, per-command authorization, allowlist URL.
+- **L3. Гонка игровых задач.** Проверка `active_game` и установка флага
+  разнесены через несколько `await` (`commands/game.rs:253-327`): два запуска
+  могут пройти проверку, второй перезаписывает cancel handle. Паника в потоке
+  оставляет флаг навсегда. `publisher_busy` устроен так же
+  (`commands/publisher.rs:355-378`). Исправление: `JobManager` с
+  `compare_exchange` и RAII-guard, `CancellationToken`, событие `game_status`.
+- **L4. Установка не транзакционна.** Старые файлы удаляются до скачивания
+  нового архива (`net.rs:860-874`), распаковка идёт прямо в `game_dir`
+  (`957-972`), хэш архива опционален. При ошибке sync play может продолжить
+  запуск с локальным манифестом (`game.rs:264-273`). Исправление: staging,
+  полная проверка, атомарная замена, маркер in-progress и восстановление.
+- **L5. Недоверенная цепочка сборки.** Манифесты сборок приходят из API без
+  подписи; `ArchivePart.sha256` и `ArchiveMeta.sha256` — `Option`
+  (`net.rs:431-448`, `957-964`); распаковка без лимитов на размер и число
+  файлов (`809-836`); выбирается первый опубликованный релиз по порядку
+  массива, а не по версии (`515-607`). Исправление: подписанные build-манифесты,
+  обязательные SHA-256, лимиты, точное совпадение версии.
+- **L6. `disk_info` блокирует store.** Синхронная команда рекурсивно обходит
+  всю библиотеку, держа `state.store.lock()` (`commands/system.rs:79-114`).
+  `modes_cached` и `state_get` тоже синхронные. Исправление: снимок под
+  локом, отпустить лок, `spawn_blocking`, кэш размеров.
+- **L7. `Store` — god object, 56 `lock().unwrap()`.** `read_json` не отличает
+  отсутствующий файл от битого (`util.rs:20-23`), битые настройки молча
+  заменяются дефолтами (`store.rs:99-123`), ошибки сохранения игнорируются,
+  миграция legacy-аккаунтов неполная. Исправление: репозитории, schema version,
+  backup corrupt-файла, poison-free locks, логирование ошибок.
+- **L8. `install_update` обходит проверенный манифест.** Команда принимает
+  URL/SHA из frontend и проверяет только префикс GitHub и формат SHA
+  (`update.rs:460-520`); версия в подписи сравнивается сама с собой
+  (`150-156`); временные файлы предсказуемы; код выхода установщика не
+  проверяется (`416-458`). Исправление: проверять подпись внутри install,
+  брать URL/SHA только из неё, anti-rollback, уникальный temp, exit code,
+  rollback.
+- **L9. `build.rs` отслеживает только 4 файла.** `index.html`, `styles.css`,
+  `app.js`, `bridge.js` (`build.rs:3-13`); изменения в `src/features/**`,
+  `src/i18n/**`, `src/styles/**` могут не пересобрать Rust-часть и выпустить
+  старый frontend. Исправление: рекурсивный watch `../src` + CI-проверка
+  совпадения версий.
+
 ### P0 — безопасность и надёжность
 
 1. **CORS полностью открыт.** `CorsLayer::permissive()` в `src/lib.rs`.
@@ -137,13 +232,13 @@ headless-тесты интерфейса, CI и подписанные обно�
    и продолжает работу (`src/db.rs`). В продакшене это может привести к работе
    на несовместимой схеме. Нужен fail-fast в production и явный dev-режим.
 
-6. **99 `unwrap()` в Rust-лаунчере.** Часть — тесты, но часть — `Mutex::lock()`
-   в рабочем коде. Отравленный мьютекс превращается в панику. Нужен единый helper
-   или `parking_lot`, а в командах — нормальные ошибки. Отдельная проблема —
-   195 функций возвращают `Result<..., String>`: ошибки нельзя обработать по типу,
-   только показать текст. Плюс внешние артефакты: authlib-injector скачивается
-   по фиксированному URL без проверки SHA-256 (`game.rs:806-847`), а zip
-   распаковывается без лимита на распакованный размер (`net.rs:809-835`).
+6. **56 `lock().unwrap()` в рабочем коде лаунчера.** Часть `unwrap()` — тесты,
+   но 56 захватов мьютекса паникуют при отравлении, после чего приложение
+   становится нерабочим до перезапуска. 114 команд возвращают
+   `Result<Value, String>`: ошибки нельзя обработать по типу, только показать
+   текст. Плюс внешние артефакты: authlib-injector скачивается по фиксированному
+   URL без проверки SHA-256 (`game.rs:806-847`), а zip распаковывается без
+   лимита на распакованный размер (`net.rs:809-835`).
 
 7. **Нет транзакций в многошаговых операциях API.**
    Пример: `publisher::create_mode` (`src/routes/publisher.rs:211-275`) вставляет
@@ -154,9 +249,11 @@ headless-тесты интерфейса, CI и подписанные обно�
 
 ### P1 — архитектура и границы
 
-8. **Плоский IPC-контракт.** 156 команд и 155 методов `bridge.js` синхронизируются
-   вручную. Опечатка в имени команды или формы payload ловится только в рантайме.
-   Нужен типизированный слой `platform/tauri` и генерация типов из Rust.
+8. **Плоский IPC-контракт.** 156 Tauri-команд и ~159 методов/ключей
+   `bridge.js` синхронизируются вручную; 17 команд не используются, а 49 ошибок
+   глотаются через `catch (_) {}`. Опечатка в имени команды или формы payload
+   ловится только в рантайме. Нужен типизированный слой `platform/tauri`
+   и генерация типов из Rust.
 
 9. **SQL и бизнес-логика в HTTP-роутах.** 317 запросов в `src/routes/*` и корневых
    модулях. `routes/teams.rs` — 1347 строк, `routes/publisher.rs` — 951.
@@ -172,9 +269,10 @@ headless-тесты интерфейса, CI и подписанные обно�
     роли, приглашения и страницу команды. `app.js` — навигацию, shell, биндинги
     и обработку карточек. `index.html` — разметку всех экранов и модалок.
 
-12. **Глобальное состояние `S`.** 115 полей без владельцев и инвариантов.
-    Любая фича может писать в любое поле. Нужны срезы состояния и функции
-    обновления, а не прямой доступ ко всему объекту.
+12. **Глобальное состояние `S`.** 112–115 полей без владельцев и инвариантов;
+    27 модулей импортируют `S`, найдено 373 прямых присваивания, 23 поля
+    пишутся более чем из одного файла. Любая фича может писать в любое поле.
+    Нужны срезы состояния и функции обновления, а не прямой доступ ко всему объекту.
 
 13. **Разметка и `innerHTML`.** 68 мест с `innerHTML`; часть использует
     `escapeHtml`, часть — нет. Нужен единый безопасный шаблонизатор или
@@ -194,18 +292,23 @@ headless-тесты интерфейса, CI и подписанные обно�
     но нет системной проверки: аноним / пользователь / владелец / админ,
     а также контрактных фикстур между API и лаунчером. Конкретно:
     **0 тестов `/v1/teams`**, publisher-flow идёт под admin-токеном,
-    нет теста S3 complete и негативных тестов Yggdrasil.
+    нет теста S3 complete и негативных тестов Yggdrasil. Headless-mock
+    определяет ~59 из 159 команд и молча возвращает `undefined` для остальных,
+    а `bridge.js` в тестах вообще не загружается.
 
 17. **Нет OpenAPI и машиночитаемого описания API.** Новый клиент или разработчик
     вынужден читать 135 handlers.
 
 18. **Ошибки API — просто текст на русском.** Нет стабильных кодов, по которым
-    frontend может локализовать сообщение. `src/i18n/en.js` с фразами-исключениями
-    подтверждает, что это уже проблема. Заодно стоит убрать глобальный
-    `window.I18n` и использовать импортируемый модуль i18n.
+    frontend может локализовать сообщение. `src/i18n/en.js` с 822 фразами
+    и `patterns.js` с 84 паттернами — по сути второе дерево локалей; 815 ключей
+    дублируют RU. Заодно стоит убрать глобальный `window.I18n` и использовать
+    импортируемый модуль i18n.
 
 19. **CSS без слоёв и с разными breakpoints.** 38 файлов и 6764 строки;
-    специфичность и порядок подключения держатся на дисциплине.
+    18 разных media conditions, 78 селекторов определены более чем в одном
+    файле, `theme.css` — финальный override-слой, а `sidebar.css` импортируется
+    при отсутствии `#sidebar`. Специфичность и порядок держатся на дисциплине.
 
 20. **Несогласованный API-дизайн.** `GET /v1/teams/{slug}` работает по slug,
     а `PUT/DELETE` — по UUID (`routes/mod.rs:93-99`); нет endpoint'ов
@@ -296,16 +399,29 @@ src-tauri/src/
     manifest.rs
   services/
     catalog.rs
+    build_sync.rs             # staging → verify → atomic swap
+    download.rs               # resumable, retries, caps
     game/
       mod.rs
+      job.rs                  # JobManager, RAII guard, cancellation
       java.rs
+      loader.rs               # mc-launcher-core adapter
       install.rs
       launch.rs
       verify.rs
       authlib.rs
-    update.rs
+    updater/
+      mod.rs
+      check.rs
+      manifest.rs             # Ed25519 + version binding
+      install.rs              # verify before execute, rollback
+      portable.rs
     playtime.rs
   infra/
+    fs/
+      atomic.rs               # temp + rename, fsync
+      json.rs                 # NotFound vs Corrupt
+      safe_path.rs            # ModeId, safe_join, prefix checks
     http.rs
     download.rs
     archive.rs
@@ -322,7 +438,12 @@ src-tauri/src/
 - infra не знает про бизнес-правила;
 - ошибки — типизированные, с кодом и сообщением;
 - никаких `unwrap()` в рабочем коде;
-- блокирующий IO — только через `spawn_blocking`.
+- блокирующий IO — только через `spawn_blocking`;
+- `ModeId`/`SafePath` newtypes; сырой `mode_id` не попадает в путь;
+- один `JobManager` с RAII-guard на game/update/publisher;
+- установка — staging + проверка + атомарная замена;
+- один HTTP-клиент, один downloader, один uploader; URL только HTTPS
+  и из allowlist, токен — только на API-origin.
 
 ### 4.3. API
 
@@ -421,8 +542,9 @@ src/
 
 Задачи:
 
-- hotfix C1–C7: owner escalation, email verification, upload integrity,
-  mode status, token scopes, rate limit;
+- hotfix C1–C7 и L1–L4, L8: owner escalation, email verification, upload
+  integrity, mode status, token scopes, rate limit, path traversal, job guard,
+  transactional install, updater;
 - CORS allowlist из `ALLOWED_ORIGINS`;
 - CSP в `tauri.conf.json`, убрать `withGlobalTauri` после появления typed bridge;
 - trusted proxy / корректный client IP;
@@ -474,6 +596,9 @@ src/
 7. `bridge.js` → `platform/tauri/*` по доменам.
 8. `S` → срезы состояния с функциями обновления.
 9. `window.I18n` → импорты из `i18n/index.js`.
+10. Route table + nav entries: вернуть publisher/moderation.
+11. Session epoch/AbortController для `refreshLavunioStatus`.
+12. Канонические ключи `id`/`slug`/`username` + фикстуры, где они разные.
 
 Результат: файлы < 400–600 строк, у фич явные границы, IPC типизирован.
 
@@ -530,8 +655,25 @@ src/
 7. **Upload trust boundary.** Стриминг вместо 512 МБ `Bytes`, allowlist
    MIME/kind, перекодирование картинок, `nosniff` и `Content-Disposition`,
    выдача загрузок с отдельного origin.
-8. **Regression tests.** Матрица ролей для `/v1/teams`, publisher-flow под
-   автором (не admin), S3 complete, split-archive, unverified Yggdrasil.
+8. **Launcher: path traversal.** `ModeId` newtype, reserved-name deny list,
+   canonical prefix checks; `game_uninstall(".")`/`"games"`/`"mods"` не должны
+   ничего удалять; тесты на эти id и на `settings_save` с корнем диска.
+9. **Launcher: job guard.** `JobManager` с CAS-резервированием и RAII-guard
+   для game/publisher; паника не должна навсегда блокировать операции.
+10. **Launcher: updater.** Проверять подписанный манифест внутри
+    `install_update`, брать URL/SHA только из него, проверять версию и exit code
+    установщика; frontend не должен передавать произвольный URL.
+11. **Launcher: store lock.** `disk_info`, `modes_cached`, `state_get` не должны
+    держать `store` во время дисковых операций; снимок → отпустить лок →
+    `spawn_blocking`.
+12. **Launcher: transactional install.** Staging + проверка всех файлов +
+    атомарная замена; при ошибке не запускать игру и не удалять старую версию.
+13. **Regression tests.** Матрица ролей для `/v1/teams`, publisher-flow под
+    автором (не admin), S3 complete, split-archive, unverified Yggdrasil,
+    path traversal, double game start, corrupt JSON.
+14. **Frontend hotfix.** Вернуть publisher/moderation в навигацию или удалить
+    мёртвые views; исправить `id`/`slug`/`username`; добавить strict mock,
+    который падает на неизвестной команде.
 
 Критерий: каждый пункт закрыт тестом, релиз не сломан по поведению.
 
@@ -551,6 +693,26 @@ src/
 
 Критерий готовности спринта: все пункты в CI, релиз не сломан, поведение
 пользователя не изменилось.
+
+### 6.3. Быстрые победы (можно параллельно)
+
+- CSP + вынести inline theme boot из `index.html:7-13`.
+- Вернуть publisher/moderation в навигацию или удалить мёртвые views.
+- Объявить `S.teamRoles`, убрать 4 мёртвых поля состояния и 6 null-элементов.
+- Исправить `id`/`slug`/`username` и ключи кэша новостей.
+- Сделать headless-mock строгим: неизвестная команда — ошибка.
+- Удалить 17 неиспользуемых bridge-команд и мёртвые download-функции.
+- Лениво грузить `skinview3d.bundle.js` (466 КБ) при первом открытии скина.
+- Объединить три `window.focus` listener'а и убрать лишние интервалы
+  в `ui/select.js` и `ui/textarea.js`.
+- Добавить `type="button"` 29 кнопкам и labels/aria для полей.
+- `build.rs`: рекурсивно отслеживать `../src`; CI-проверка совпадения версий
+  в `package.json`, `Cargo.toml`, `tauri.conf.json`.
+- NeoForge: выбирать профиль по версии Minecraft, а не первый `neoforge-*`.
+- Сохранять `installed`/`version` после успешного play, а не только install.
+- Заменить оставшиеся `lock().unwrap()` на poison-recovering helper.
+- Различать missing/corrupt JSON: битый файл — в `.bad`, не перезаписывать
+  дефолтами молча.
 
 ## 7. Definition of Done
 
@@ -626,6 +788,9 @@ src/
 | `src/features/teams/index.js` | 1202 | разбить на view/actions/settings/roles/members/page/api |
 | `src/features/detail/actions.js` | 734 | вынести загрузку, отзывы, обновления, действия |
 | `src/app.js` | 722 | оставить bootstrap, остальное — в app/shell/router |
+| `src/bridge.js` | 195 | `api/tauri.js` + доменные API-модули, типы, ошибки |
+| `src/features/account/index.js` | 564 | session store, epoch/AbortController, auth views |
+| `src/i18n/index.js` | 267 | одно keyed-дерево, убрать legacy `en.js`/`patterns.js` |
 | `src-tauri/src/game.rs` | 1063 | java/install/launch/verify/authlib |
 | `src-tauri/src/net.rs` | 1044 | http/api/download/archive |
 | `src-tauri/src/update.rs` | 565 | оставить updater, вынести manifest/install |
