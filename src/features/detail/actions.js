@@ -4,9 +4,9 @@ import { api } from '../../api/client.js';
 import { S } from '../../core/state.js';
 import { $, escapeHtml } from '../../core/dom.js';
 import { els } from '../../core/elements.js';
-import { formatUpdateDate, publisherDate, renderRichText } from '../../core/format.js';
+import { formatUpdateDate, formatPlaytime, publisherDate, renderRichText } from '../../core/format.js';
 import { lavunioLoggedIn } from '../../core/lavunio.js';
-import { computeAction, inLibrary, isHiddenMode, isInstalled, isUpdate, latestUpdateEntry, loaderLabel, modeAuthors, modeById, modeFullDescription, modeReleaseDate, modeStatusMeta, modeSub, sortByTitle } from '../../core/modes.js';
+import { computeAction, inLibrary, isHiddenMode, isInstalled, isUpdate, latestUpdateEntry, loaderLabel, modeAuthors, modeById, modeFullDescription, modePlaytime, modeReleaseDate, modeStatusMeta, modeSub, sortByTitle } from '../../core/modes.js';
 import { tKey } from '../../i18n/index.js';
 import { toast } from '../../ui/toast.js';
 import { renderChangelog, renderSessions, renderSpotlight, selectDetailTab, updateChangelogToggle } from './view.js';
@@ -379,7 +379,8 @@ export function renderDetail() {
   const latest = latestUpdateEntry(mode);
   const updated = latest && latest.date ? formatUpdateDate(latest.date) : '—';
   const released = modeReleaseDate(mode);
-  els.detailMeta.innerHTML = [
+  const playtime = modePlaytime(mode);
+  const metaRows = [
     [tKey("version"), 'v' + (mode.version || '—')],
     ['Minecraft', mode.mcVersion || '—'],
     [tKey("loader"), loaderLabel(mode)],
@@ -388,7 +389,9 @@ export function renderDetail() {
     [tKey("installs"), String(Number(mode.installs) || 0)],
     [tKey("released"), released ? formatUpdateDate(released) : '—'],
     [tKey("updated"), updated]
-  ].map(([label, value]) => `
+  ];
+  if (playtime > 0) metaRows.splice(1, 0, [tKey("playtime"), formatPlaytime(playtime)]);
+  els.detailMeta.innerHTML = metaRows.map(([label, value]) => `
     <div class="meta-item">
       <span class="meta-label">${label}</span>
       <span class="meta-value">${escapeHtml(value)}</span>
