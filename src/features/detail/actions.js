@@ -4,9 +4,9 @@ import { api } from '../../api/client.js';
 import { S } from '../../core/state.js';
 import { $, escapeHtml } from '../../core/dom.js';
 import { els } from '../../core/elements.js';
-import { formatUpdateDate, formatPlaytime, publisherDate, renderRichText } from '../../core/format.js';
+import { formatPlaytime, publisherDate, renderRichText } from '../../core/format.js';
 import { lavunioLoggedIn } from '../../core/lavunio.js';
-import { computeAction, inLibrary, isHiddenMode, isInstalled, isUpdate, latestUpdateEntry, loaderLabel, modeAuthors, modeById, modeFullDescription, modePlaytime, modeReleaseDate, modeStatusMeta, modeSub, sortByTitle } from '../../core/modes.js';
+import { computeAction, inLibrary, isHiddenMode, isInstalled, isUpdate, loaderLabel, modeAuthors, modeById, modeFullDescription, modePlaytime, modeStatusMeta, modeSub, sortByTitle } from '../../core/modes.js';
 import { tKey } from '../../i18n/index.js';
 import { toast } from '../../ui/toast.js';
 import { renderChangelog, renderSessions, renderSpotlight, selectDetailTab, updateChangelogToggle } from './view.js';
@@ -376,19 +376,13 @@ export function renderDetail() {
     els.detailTags.insertAdjacentHTML('afterbegin', `<span class="mode-status ${modeStatus.cls}">${modeStatus.label}</span>`);
   }
 
-  const latest = latestUpdateEntry(mode);
-  const updated = latest && latest.date ? formatUpdateDate(latest.date) : '—';
-  const released = modeReleaseDate(mode);
   const playtime = modePlaytime(mode);
   const metaRows = [
     [tKey("version"), 'v' + (mode.version || '—')],
     ['Minecraft', mode.mcVersion || '—'],
     [tKey("loader"), loaderLabel(mode)],
     [tKey("size"), mode.size || '—'],
-    [tKey("rating"), mode.rating ? `${Number(mode.rating).toFixed(1)} ★ (${Number(mode.reviewsCount) || 0})` : '—'],
-    [tKey("installs"), String(Number(mode.installs) || 0)],
-    [tKey("released"), released ? formatUpdateDate(released) : '—'],
-    [tKey("updated"), updated]
+    [tKey("installs"), String(Number(mode.installs) || 0)]
   ];
   els.detailMeta.innerHTML = metaRows.map(([label, value]) => `
     <div class="meta-item">
