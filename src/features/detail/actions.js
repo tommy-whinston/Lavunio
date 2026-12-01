@@ -446,8 +446,14 @@ export function renderDetail() {
   renderChangelog(mode);
   els.reqSize.textContent = mode.size || '—';
   renderSpotlight(mode);
-  els.sideFolder.hidden = !isInstalled(mode);
-  els.detailVerify.hidden = !isInstalled(mode);
+  const installed = isInstalled(mode);
+  els.sideFolder.hidden = false;
+  els.detailVerify.hidden = false;
+  els.sideFolder.disabled = !installed;
+  els.detailVerify.disabled = !installed;
+  const installHint = installed ? '' : tKey('files.not.downloaded.yet');
+  els.sideFolder.title = installHint;
+  els.detailVerify.title = installHint;
 
   const others = sortByTitle(S.modes.filter((m) => m.id !== mode.id)).slice(0, 3);
   els.moreSection.hidden = others.length === 0;
