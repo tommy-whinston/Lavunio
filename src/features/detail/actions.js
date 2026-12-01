@@ -390,12 +390,16 @@ export function renderDetail() {
     [tKey("released"), released ? formatUpdateDate(released) : '—'],
     [tKey("updated"), updated]
   ];
-  if (playtime > 0) metaRows.splice(1, 0, [tKey("playtime"), formatPlaytime(playtime)]);
   els.detailMeta.innerHTML = metaRows.map(([label, value]) => `
     <div class="meta-item">
       <span class="meta-label">${label}</span>
       <span class="meta-value">${escapeHtml(value)}</span>
     </div>`).join('');
+
+  if (els.detailPlaytime && els.detailPlaytimeValue) {
+    els.detailPlaytime.hidden = playtime <= 0;
+    if (playtime > 0) els.detailPlaytimeValue.textContent = formatPlaytime(playtime);
+  }
 
   const screenshots = Array.isArray(mode.screenshots) ? mode.screenshots.filter(Boolean) : [];
   els.detailGallerySection.hidden = screenshots.length === 0;

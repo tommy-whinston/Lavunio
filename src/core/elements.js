@@ -107,6 +107,8 @@ export const els = {
   detailTitle: $('detail-title'),
   detailTags: $('detail-tags'),
   detailSub: $('detail-sub'),
+  detailPlaytime: $('detail-playtime'),
+  detailPlaytimeValue: $('detail-playtime-value'),
   detailAction: $('detail-action'),
   detailReport: $('detail-report'),
   detailStatus: $('detail-status'),

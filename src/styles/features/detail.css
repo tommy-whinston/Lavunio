@@ -80,6 +80,24 @@
   text-overflow: ellipsis;
 }
 
+.detail-playtime {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 70%, transparent);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  line-height: 1;
+}
+
+.detail-playtime[hidden] { display: none; }
+.detail-playtime svg { width: 13px; height: 13px; color: var(--accent-2); }
+.detail-playtime b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
 /* --- Действия --- */
 .hero-action {
   display: flex;
