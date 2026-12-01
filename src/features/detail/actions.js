@@ -391,8 +391,8 @@ export function renderDetail() {
     </div>`).join('');
 
   if (els.detailPlaytime && els.detailPlaytimeValue) {
-    els.detailPlaytime.hidden = playtime <= 0;
-    if (playtime > 0) els.detailPlaytimeValue.textContent = formatPlaytime(playtime);
+    els.detailPlaytime.hidden = false;
+    els.detailPlaytimeValue.textContent = formatPlaytime(playtime);
   }
 
   const screenshots = Array.isArray(mode.screenshots) ? mode.screenshots.filter(Boolean) : [];

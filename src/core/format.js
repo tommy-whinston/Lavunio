@@ -90,9 +90,8 @@ export function formatBytes(bytes) {
 
 export function formatPlaytime(seconds) {
   const total = Math.max(0, Math.floor(Number(seconds) || 0));
-  if (total <= 0) return '—';
   if (total < 3600) {
-    const minutes = Math.max(1, Math.floor(total / 60));
+    const minutes = total > 0 ? Math.max(1, Math.floor(total / 60)) : 0;
     return `${minutes} ${tKey('min')}`;
   }
   return `${(total / 3600).toFixed(1)} ${tKey('h')}`;
