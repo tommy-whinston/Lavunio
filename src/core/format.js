@@ -91,8 +91,11 @@ export function formatBytes(bytes) {
 export function formatPlaytime(seconds) {
   const total = Math.max(0, Math.floor(Number(seconds) || 0));
   if (total <= 0) return '—';
-  const unit = window.I18n && window.I18n.lang() === 'en' ? 'h' : 'ч';
-  return `${(total / 3600).toFixed(1)} ${unit}`;
+  if (total < 3600) {
+    const minutes = Math.max(1, Math.floor(total / 60));
+    return `${minutes} ${tKey('min')}`;
+  }
+  return `${(total / 3600).toFixed(1)} ${tKey('h')}`;
 }
 
 export function formatUpdateDate(value) {

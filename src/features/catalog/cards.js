@@ -4,8 +4,8 @@ import { tKey, pluralKey } from '../../i18n/index.js';
 
 import { S } from '../../core/state.js';
 import { escapeHtml } from '../../core/dom.js';
-import { formatUpdateDate } from '../../core/format.js';
-import { computeAction, isUpdate, isInstalled, inLibrary, modeStatusMeta, modeAuthors, cardSub, modeTags, modeShortDescription, modeUpdatedAt } from '../../core/modes.js';
+import { formatUpdateDate, formatPlaytime } from '../../core/format.js';
+import { computeAction, isUpdate, isInstalled, inLibrary, modeStatusMeta, modeAuthors, cardSub, modeTags, modeShortDescription, modeUpdatedAt, modePlaytime } from '../../core/modes.js';
 
 export const ART_CACHE = new Map();
 export const DEFAULT_ACCENT = '#e5322b';
@@ -64,6 +64,7 @@ export function modeCardHtml(mode, withMenu = false, playMode = false) {
   const tags = modeTags(mode, 3)
     .map((t) => `<span>${escapeHtml(t)}</span>`)
     .join('');
+  const playtime = playMode ? modePlaytime(mode) : 0;
   return `
     <article class="mode-card ${installed ? 'installed' : ''}" data-id="${escapeHtml(mode.id)}">
       <div class="card-media">
@@ -76,6 +77,7 @@ export function modeCardHtml(mode, withMenu = false, playMode = false) {
       <div class="card-body">
         <div class="card-title">${escapeHtml(mode.title || tKey("untitled"))}</div>
         <div class="card-sub">${escapeHtml(cardSub(mode))}</div>
+        ${playtime > 0 ? `<div class="card-playtime">${tKey("playtime")}: <b>${escapeHtml(formatPlaytime(playtime))}</b></div>` : ''}
         ${modeAuthors(mode).length ? `<div class="card-author">${escapeHtml(modeAuthors(mode).join(', '))}</div>` : ''}
         ${screenshots.length ? `
           <div class="card-shots">
