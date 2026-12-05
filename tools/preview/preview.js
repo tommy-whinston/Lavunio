@@ -43,6 +43,7 @@ function contentType(file) {
   if (ext === '.css') return 'text/css; charset=utf-8';
   if (ext === '.json') return 'application/json; charset=utf-8';
   if (ext === '.png') return 'image/png';
+  if (ext === '.svg') return 'image/svg+xml';
   if (ext === '.woff2') return 'font/woff2';
   if (ext === '.ttf') return 'font/ttf';
   return 'application/octet-stream';

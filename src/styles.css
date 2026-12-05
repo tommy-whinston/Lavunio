@@ -41,3 +41,5 @@
 @import url("styles/base/theme.css");
 /* Мягкие эффекты и анимации — последним слоем, чтобы аккуратно дополнять тему. */
 @import url("styles/base/motion.css");
+/* Пиксельная Minecraft-тема — финальный слой поверх всего. */
+@import url("styles/base/minecraft.css");

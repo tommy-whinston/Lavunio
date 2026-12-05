@@ -26,6 +26,7 @@ const WIDTH = Number(argValue('--width', '1280')) || 1280;
 const HEIGHT = Number(argValue('--height', '800')) || 800;
 const SCENARIO = argValue('--scenario', 'admin');
 const LANG = argValue('--lang', 'en');
+const THEME = argValue('--theme', '');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function findBrowser() {
@@ -49,6 +50,10 @@ function contentType(file) {
   if (ext === '.html') return 'text/html; charset=utf-8';
   if (ext === '.css') return 'text/css; charset=utf-8';
   if (ext === '.json') return 'application/json; charset=utf-8';
+  if (ext === '.png') return 'image/png';
+  if (ext === '.svg') return 'image/svg+xml';
+  if (ext === '.woff2') return 'font/woff2';
+  if (ext === '.ttf') return 'font/ttf';
   return 'application/octet-stream';
 }
 
@@ -178,6 +183,13 @@ const VIEWS = [
       deviceScaleFactor: 1,
       mobile: false
     });
+
+    if (THEME) {
+      await cdp.send('Page.addScriptToEvaluateOnNewDocument', {
+        source: `localStorage.setItem('lavunio.theme', ${JSON.stringify(THEME)})`
+      });
+      await cdp.send('Page.reload');
+    }
 
     for (let i = 0; i < 80; i += 1) {
       const ready = await cdp.evaluate('Boolean(window.LavunioDebug) && !window.LavunioDebug.S.loading');

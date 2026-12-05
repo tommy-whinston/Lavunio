@@ -1,63 +1,79 @@
 /* ============ ТОКЕНЫ ============ */
-:root {
+:root,
+:root[data-theme='light'] {
   color-scheme: light;
 
-  /* Поверхности */
-  --bg: #f7f7f4;
-  --bg-soft: #f2f2ef;
-  --panel: #ffffff;
-  --panel-2: #f1f1ee;
-  --panel-3: #e9e9e5;
+  /* Поверхности — светлый камень */
+  --bg: #d8d2c5;
+  --bg-soft: #e2dcd0;
+  --panel: #f0ece2;
+  --panel-2: #e7e1d5;
+  --panel-3: #dcd5c7;
 
   /* Текст */
-  --text: #171716;
-  --muted: #6e6e67;
-  --muted-2: #97978f;
+  --text: #181714;
+  --muted: #5c564c;
+  --muted-2: #877f72;
 
-  /* Акцент — чёрный в светлой теме и белый в тёмной; красный остаётся только в логотипе */
-  --accent: #171716;
-  --accent-2: #171716;
-  --accent-hover: #000000;
-  --accent-soft: rgba(23, 23, 22, 0.07);
-  --accent-line: rgba(23, 23, 22, 0.28);
-  --on-accent: #ffffff;
+  /* Акцент — редстоун */
+  --accent: #a63329;
+  --accent-2: #8d251d;
+  --accent-hover: #8d2a22;
+  --accent-soft: rgba(166, 51, 41, 0.11);
+  --accent-line: rgba(166, 51, 41, 0.45);
+  --on-accent: #fff7ec;
 
   /* Статусы */
-  --ok: #2f7d52;
-  --warn: #8a6420;
-  --danger: #b23b2d;
-  --ok-soft: rgba(47, 125, 82, 0.09);
-  --warn-soft: rgba(138, 100, 32, 0.09);
-  --danger-soft: rgba(178, 59, 45, 0.09);
+  --ok: #3f7d2a;
+  --warn: #8a6018;
+  --danger: #a63329;
+  --ok-soft: rgba(63, 125, 42, 0.12);
+  --warn-soft: rgba(138, 96, 24, 0.12);
+  --danger-soft: rgba(166, 51, 41, 0.11);
 
   /* Линии */
-  --border: #e4e4df;
-  --border-strong: #d4d4ce;
-  --scrim: rgba(23, 23, 22, 0.28);
+  --border: #b3aa9a;
+  --border-strong: #8e8475;
+  --scrim: rgba(28, 25, 20, 0.6);
 
-  /* Скругления */
-  --radius-xs: 4px;
-  --radius-sm: 6px;
-  --radius: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
+  /* Скругления — прямые пиксельные углы */
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
 
-  --shadow-sm: 0 1px 2px rgba(23, 23, 22, 0.04);
-  --shadow: 0 18px 45px rgba(23, 23, 22, 0.08);
+  --shadow-sm: 3px 3px 0 rgba(47, 41, 32, 0.24);
+  --shadow: 8px 8px 0 rgba(47, 41, 32, 0.22);
 
   /* Типографика */
   --font: 'Golos Text', 'Segoe UI', system-ui, sans-serif;
+  --font-pixel: 'Pixelify Sans', 'Golos Text', 'Segoe UI', sans-serif;
+  --font-display: 'Press Start 2P', 'Pixelify Sans', 'Golos Text', sans-serif;
   --fs-xs: 10px;
-  --fs-sm: 11px;
-  --fs-base: 12px;
-  --fs-md: 13px;
-  --fs-lg: 15px;
-  --fs-xl: 28px;
+  --fs-sm: 11.5px;
+  --fs-base: 12.5px;
+  --fs-md: 14px;
+  --fs-lg: 16px;
+  --fs-xl: 30px;
+
+  /* Пиксельные эффекты */
+  --px-outline: #2b2620;
+  --px-shadow: rgba(47, 41, 32, 0.3);
+  --bevel-light: rgba(255, 255, 255, 0.75);
+  --bevel-dark: rgba(67, 57, 44, 0.28);
+  --texture: url('../../assets/textures/stone-light.png');
+  --topbar-bg: #d1cabb;
+  --nav-hover: #e8e2d5;
+  --nav-active: #f1ece1;
+  --title-shadow: 3px 3px 0 rgba(255, 252, 244, 0.85), 6px 6px 0 rgba(166, 51, 41, 0.2);
+  --hover-glow: rgba(166, 51, 41, 0.16);
+  --scanline: rgba(59, 48, 35, 0.035);
 
   /* Служебное */
-  --selection: rgba(23, 23, 22, 0.16);
-  --scrollbar-thumb: rgba(23, 23, 22, 0.14);
-  --scrollbar-thumb-hover: rgba(23, 23, 22, 0.24);
+  --selection: rgba(166, 51, 41, 0.3);
+  --scrollbar-thumb: #aaa192;
+  --scrollbar-thumb-hover: #8e8475;
 
   /* Движение */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -71,38 +87,50 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #0f0f0e;
-  --bg-soft: #141413;
-  --panel: #171716;
-  --panel-2: #1e1e1c;
-  --panel-3: #272724;
+  --bg: #0b0b0d;
+  --bg-soft: #121215;
+  --panel: #19191d;
+  --panel-2: #222227;
+  --panel-3: #2c2c32;
 
-  --text: #f2f2ed;
-  --muted: #a3a39a;
-  --muted-2: #6f6f68;
+  --text: #ece8dd;
+  --muted: #a49f93;
+  --muted-2: #6f6b62;
 
-  --accent: #f2f2ed;
-  --accent-2: #f2f2ed;
-  --accent-hover: #ffffff;
-  --accent-soft: rgba(242, 242, 237, 0.08);
-  --accent-line: rgba(242, 242, 237, 0.28);
-  --on-accent: #111110;
+  --accent: #bd352b;
+  --accent-2: #ef5a4c;
+  --accent-hover: #d24336;
+  --accent-soft: rgba(189, 53, 43, 0.15);
+  --accent-line: rgba(239, 90, 76, 0.5);
+  --on-accent: #fff6ea;
 
-  --ok: #7bd8a0;
-  --warn: #e8bb72;
-  --danger: #f08a7a;
-  --ok-soft: rgba(123, 216, 160, 0.1);
-  --warn-soft: rgba(232, 187, 114, 0.1);
-  --danger-soft: rgba(240, 138, 122, 0.1);
+  --ok: #83d25c;
+  --warn: #e8b84b;
+  --danger: #ef5a4c;
+  --ok-soft: rgba(131, 210, 92, 0.12);
+  --warn-soft: rgba(232, 184, 75, 0.12);
+  --danger-soft: rgba(239, 90, 76, 0.12);
 
-  --border: #2a2a27;
-  --border-strong: #3a3a36;
-  --scrim: rgba(0, 0, 0, 0.6);
+  --border: #34343b;
+  --border-strong: #4c4c55;
+  --scrim: rgba(3, 3, 4, 0.78);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 3px 3px 0 rgba(0, 0, 0, 0.55);
+  --shadow: 8px 8px 0 rgba(0, 0, 0, 0.5);
 
-  --selection: rgba(242, 242, 237, 0.18);
-  --scrollbar-thumb: rgba(242, 242, 237, 0.16);
-  --scrollbar-thumb-hover: rgba(242, 242, 237, 0.26);
+  --px-outline: #050506;
+  --px-shadow: rgba(0, 0, 0, 0.6);
+  --bevel-light: rgba(255, 255, 255, 0.09);
+  --bevel-dark: rgba(0, 0, 0, 0.6);
+  --texture: url('../../assets/textures/stone-dark.png');
+  --topbar-bg: #111114;
+  --nav-hover: #24242a;
+  --nav-active: #2c2c33;
+  --title-shadow: 3px 3px 0 #050506, 6px 6px 0 rgba(189, 53, 43, 0.32);
+  --hover-glow: rgba(239, 90, 76, 0.14);
+  --scanline: rgba(255, 255, 255, 0.024);
+
+  --selection: rgba(239, 90, 76, 0.34);
+  --scrollbar-thumb: #36363d;
+  --scrollbar-thumb-hover: #4c4c55;
 }
